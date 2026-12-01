@@ -71,7 +71,7 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - name: Save review queue and checkpoint (no story bodies)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: search-review-${{ github.run_id }}
           path: |

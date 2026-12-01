@@ -25,7 +25,7 @@ jobs:
       - run: node test/awards-views.test.cjs
       - run: node test/audio-card.test.cjs
       - run: node test/contribution-ui.test.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mobile-shelf
