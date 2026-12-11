@@ -6,13 +6,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadResearch } from './lib/research.mjs';
 import { coverageTotals, totalsLine } from './lib/coverage-totals.mjs';
+import { publishedRead, readTable } from './lib/catalog.mjs';
+import { catalogUsable } from '../src/components/catalog.mjs';
 
 import { readAwardRegistry } from './lib/awards.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const d = JSON.parse(readFileSync(join(root, 'data', 'awards.json'), 'utf8'));
 const src = readFileSync(join(root, 'src', 'index.html'), 'utf8');
-const READ = new Function(src.slice(src.indexOf('const READ = {'), src.indexOf('const CHANGELOG')) + '; return READ;')();
+// The links readers get (as in the build), counting only free sources: a print-disabled or paid copy is not one.
+const READ = publishedRead(readTable(src));
+for (const r of Object.values(READ)) r.links = r.links.filter(catalogUsable);
 const research = loadResearch(join(root, 'data/research'));
 
 const registry = readAwardRegistry(root);

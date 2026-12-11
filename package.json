@@ -17,9 +17,10 @@
   },
   "scripts": {
     "build": "node scripts/build-web.mjs",
-    "test": "node --test test/pipeline.test.mjs test/research.test.mjs test/contributions.test.mjs test/catalog-pages.test.mjs && node test/ui.test.js",
+    "test": "node --test test/pipeline.test.mjs test/research.test.mjs test/contributions.test.mjs test/catalog-pages.test.mjs test/source-access.test.mjs && node test/ui.test.js",
     "check:secrets": "node scripts/check-secrets.mjs",
     "coverage": "node scripts/coverage.mjs",
+    "access": "node scripts/check-access.mjs",
     "import:pending": "node scripts/import-pending.mjs",
     "search": "node scripts/search.mjs",
     "search:continue": "node scripts/search.mjs continue",

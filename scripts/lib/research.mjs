@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { hash } from './http.mjs';
+import { hash, replaceFile } from './http.mjs';
 import { cleanUrl } from './csv.mjs';
 import { normalize, titlesFor, authorsFor } from './matching.mjs';
 
@@ -20,7 +20,7 @@ const readLines = path => existsSync(path) ? readFileSync(path, 'utf8').split('\
 }) : [];
 function atomic(path, text) {
   mkdirSync(dirname(path), { recursive: true }); const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, text); renameSync(temp, path);
+  writeFileSync(temp, text); replaceFile(temp, path);
 }
 export function publicUrl(value) {
   const url = cleanUrl(value), u = new URL(url);

@@ -60,6 +60,7 @@ On Windows, the build accepts CRLF source files. File URL paths in tests use `fi
 | `scripts/search.mjs` | Cached discovery, candidate review and approved CSV export. |
 | `scripts/research.mjs` | Language aliases, source plans, publication leads and durable research notes. |
 | `scripts/check-links.mjs` | Checks reachability of text, audio, excerpt and preview links. |
+| `scripts/check-access.mjs` | Checks who can open each text and recording (open, loan, print-disabled only, paid, removed) and orders links best first (`npm run access`). See [source access](search-pipeline.md#source-access). |
 | `scripts/check-secrets.mjs` | Checks for keys, tokens and personal email addresses. |
 | `scripts/check-contribution-pr.mjs` | Validates contribution pull request data blobs without checking out untrusted code. |
 | `scripts/lib/` | Shared library modules for catalog parsing, CSV handling, HTTP caching and providers. |

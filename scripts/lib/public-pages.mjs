@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { WPM, catalogAudioDuration, catalogAward, catalogCover, catalogExcerpts, catalogHasExcerpt, catalogLink, catalogPageCount, catalogSlip, catalogWorkHeading } from '../../src/components/catalog.mjs';
+import { WPM, catalogAudioDuration, catalogAward, catalogLinkOrder, catalogUsable, catalogCover, catalogExcerpts, catalogHasExcerpt, catalogLink, catalogPageCount, catalogSlip, catalogWorkHeading } from '../../src/components/catalog.mjs';
 
 export const SITE = 'https://foteev.github.io/unoebasta/';
 const prefix = new URL(SITE).pathname;
@@ -26,11 +26,12 @@ export function catalogHomeSummary(data, read) {
   for (const q of Object.keys(data.works)) {
     const links = read[q]?.links || [];
     for (const l of links) langCodes.add((l.lang || 'en').toLowerCase());
-    const hasFull = links.some(l => l.kind === 'full' && !l.part);
-    const hasPart = links.some(l => l.kind === 'full' && l.part);
+    const free = links.filter(catalogUsable); // a print-disabled or paid copy is listed but not counted
+    const hasFull = free.some(l => l.kind === 'full' && !l.part);
+    const hasPart = free.some(l => l.kind === 'full' && l.part);
     if (hasFull) fullText++;
     else if (hasPart) partOnly++;
-    if (links.some(l => l.kind === 'audio')) audio++;
+    if (free.some(l => l.kind === 'audio')) audio++;
     if (catalogHasExcerpt(data.ex?.[q], data.gb?.[q])) excerpt++;
   }
   const langNames = [...langCodes].map(c => languages.of(c)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'en'));
@@ -62,11 +63,12 @@ export function catalogHomeSummary(data, read) {
     '</section>\n';
 }
 
+const ACCESS_LABEL = { borrow: 'Free loan with an account', print_disabled: 'Only for readers with a print disability', subscription: 'Paid subscription' };
 function workSources(q, title, data, entry) {
-  const links = (entry?.links || []).map(l => ({
+  const links = (entry?.links || []).slice().sort(catalogLinkOrder).map(l => ({
     ...l,
     label: l.kind === 'audio' ? 'Audio' : l.part ? 'Text' : 'Full text',
-    details: [l.part && 'Part ' + l.part, catalogAudioDuration(l.seconds),
+    details: [ACCESS_LABEL[l.access], l.part && 'Part ' + l.part, catalogAudioDuration(l.seconds),
     l.kind === 'audio' && l.verification === 'metadata' && 'Recording listed',
     (l.rights === 'unknown' || l.tier === 'external') && 'Permission unverified']
   }));
@@ -144,7 +146,7 @@ export function writePublicPages(dir, shell, data, read) {
     const heading = catalogWorkHeading({ title: w[0], cover, awards, authors, facts, page: true });
     const title = w[0] + ' by ' + w[3].map(a => data.authors[a][0]).join(', ');
     const sources = workSources(q, w[0], data, entry);
-    const formats = [...new Set(sources.map(l => l.label.toLowerCase()))];
+    const formats = [...new Set(sources.filter(catalogUsable).map(l => l.label.toLowerCase()))]; // a closed copy is listed, not promised
     const awardNames = rows.map(([a, c, y]) => `${y} ${data.registry.awards[a].name.en}, ${data.registry.categories[c].name.en}`);
     const description = [title + '.', formats.length && 'Find ' + formats.join(', ') + '.',
     awardNames.length && 'Winner: ' + awardNames.join('; ') + '.'].filter(Boolean).join(' ').slice(0, 220);

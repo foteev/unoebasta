@@ -4,10 +4,20 @@ import { createHash } from 'node:crypto';
 
 export const hash = value => createHash('sha256').update(value).digest('hex');
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Windows refuses a rename while another process (a virus scanner, an editor's file watcher) holds the target open.
+// Wait and try again for about two seconds before giving up.
+export function replaceFile(temp, path) {
+  for (let attempt = 0; ; attempt++) {
+    try { return renameSync(temp, path); } catch (e) {
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code) || attempt >= 20) { rmSync(temp, { force: true }); throw e; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+}
 export function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, JSON.stringify(value, null, 2) + '\n'); renameSync(temp, path);
+  writeFileSync(temp, JSON.stringify(value, null, 2) + '\n'); replaceFile(temp, path);
 }
 export function readJson(path, fallback) { return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback; }
 export class HttpError extends Error {

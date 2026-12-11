@@ -1,6 +1,8 @@
 name: Links
 # Checks full-text, audio, excerpt and conditional-preview addresses weekly and on demand. The run summary lists dead links,
 # links to check by hand and links that moved; the run fails when a link is dead.
+# The access job checks who can open each text and recording (open, loan, print-disabled only, paid, removed) and fails
+# when the catalog differs from the sources; run `npm run access -- --write` locally and review the diff.
 on:
   workflow_dispatch:
   schedule:
@@ -16,3 +18,11 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/check-links.mjs
+  access:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/check-access.mjs --check

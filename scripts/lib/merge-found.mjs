@@ -1,6 +1,7 @@
 import { cleanUrl, sourceUrlKey, validateFound } from './csv.mjs';
-import { readTable } from './catalog.mjs';
+import { readTable, replaceReadEntry } from './catalog.mjs';
 import { assertSourceScope } from './source-reviews.mjs';
+import { catalogLinkOrder, catalogUsable } from '../../src/components/catalog.mjs';
 
 const RANK = ['Clarkesworld', 'Lightspeed', 'Uncanny', 'Apex', 'Asimov', 'Analog', 'Strange Horizons', 'Reactor', 'GigaNotoSaurus', 'Escape Pod', 'WIRED', 'Baen'];
 const rank = s => { const i = RANK.findIndex(r => s.includes(r)); return i < 0 ? RANK.length : i; };
@@ -34,7 +35,7 @@ export function mergeFound(source, originalData, rows, { archive = false, now = 
       }
     }
     const entry = structuredClone(read[qid] || { links: [] }), before = entry.links.length;
-    const hadFull = entry.links.some(l => l.kind === 'full');
+    const hadFull = entry.links.some(l => l.kind === 'full' && catalogUsable(l)); // a closed copy does not set the work's tier
     const selected = [];
     const candidates = ok.filter(r => ['full', 'audio'].includes(r.kind))
       .sort((a, b) => (+a.grade || 1) - (+b.grade || 1) || (a.tier === 'external') - (b.tier === 'external') || rank(a.site) - rank(b.site));
@@ -68,7 +69,7 @@ export function mergeFound(source, originalData, rows, { archive = false, now = 
       }
     }
     if (entry.links.length === before) continue;
-    entry.links.sort((a, b) => (a.grade || 1) - (b.grade || 1));
+    entry.links.sort(catalogLinkOrder);
     const texts = selected.filter(r => r.kind === 'full'), main = texts.find(r => r.lang === 'en') || texts[0] || selected[0];
     if (!read[qid] || (!hadFull && texts.length)) {
       const words = main.part ? texts.filter(r => r.lang === main.lang && siteName(r.site) === siteName(main.site) && r.part).reduce((n, r) => n + (+r.words || 0), 0) : +main.words || 0;
@@ -83,11 +84,8 @@ export function mergeFound(source, originalData, rows, { archive = false, now = 
   }
   for (const [qid, entry] of changed) {
     const line = `  ${qid}: ${JSON.stringify(entry).replaceAll('<', '\\u003c')},`;
-    if (read[qid]) {
-      const pattern = new RegExp(`^  ${qid}: .*,$`, 'm');
-      if (!pattern.test(source)) throw new Error(`${qid}: READ entry is not on one line`);
-      source = source.replace(pattern, () => line);
-    } else {
+    if (read[qid]) source = replaceReadEntry(source, qid, entry);
+    else {
       const match = source.match(/\r?\n\};\r?\nconst CHANGELOG/);
       if (!match) throw new Error('READ end not found');
       const end = match.index;

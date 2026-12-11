@@ -14,6 +14,7 @@ import { assertSourceScope, SOURCE_REVIEWS } from '../scripts/lib/source-reviews
 import { CachedHttp, HttpError, hash } from '../scripts/lib/http.mjs';
 import { PROVIDERS, titleMatch, authorMatch } from '../scripts/lib/providers.mjs';
 import { loadState, runSearch, reviewCandidate, approvedRows, selectWorks } from '../scripts/lib/search.mjs';
+import { accessProbe, archiveAccess, archiveId, youtubeAccess, knigavuheAccess, applyAccess, checkAccess } from '../scripts/lib/source-access.mjs';
 
 const instant = '2026-11-02T12:00:00Z';
 const row = changes => ({ ...Object.fromEntries(FOUND_FIELDS.map(k => [k, ''])), qid: 'Q1', title: 'Red Planet', form: 'novel', lang: 'en', kind: 'full',
@@ -346,4 +347,66 @@ test('src/index.html keeps the layout merge-found and build-web rely on', () => 
   assert.match(s, /^  Q\d+: \{.*\},$/m);                    // merge-found: one-line entries
   assert.match(s, /<script>\n'use strict';/);              // build-web: runtime extraction
   assert.ok(s.includes('<style>\n__SITE_CSS__</style>'));  // build-web: public shell stylesheet
+});
+
+test('access probes classify archive.org, YouTube and knigavuhe answers conservatively', () => {
+  assert.equal(archiveAccess({}).access, 'gone');
+  assert.equal(archiveAccess({ metadata: { 'access-restricted-item': 'true', collection: ['inlibrary', 'printdisabled'] } }).access, 'borrow');
+  assert.equal(archiveAccess({ metadata: { 'access-restricted-item': true, collection: 'printdisabled' } }).access, 'print_disabled');
+  assert.equal(archiveAccess({ metadata: { 'access-restricted-item': 'true', collection: ['other'] } }), null);
+  assert.equal(archiveAccess({ metadata: {} }).access, 'open');
+  assert.equal(archiveId('https://web.archive.org/web/2020/https://archive.org/details/x'), null);
+  assert.equal(archiveId('https://archive.org/download/short_story_roulette/a.pdf'), 'short_story_roulette');
+  assert.equal(youtubeAccess('"playabilityStatus":{"status":"ERROR","reason":"Video unavailable"}').access, 'gone');
+  assert.equal(youtubeAccess('"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in"}'), null);
+  assert.equal(youtubeAccess('<html>consent</html>'), null);
+  assert.equal(knigavuheAccess('<div class="book_blocked">').access, 'gone');
+  assert.equal(knigavuheAccess('<div class="book_player">').access, 'open');
+  assert.equal(knigavuheAccess('<title>Just a moment</title>'), null);
+  assert.equal(accessProbe('https://www.scribd.com/document/1/x'), null);
+  assert.equal(accessProbe('https://www.scribd.com/book/1/x').result.access, 'subscription');
+  assert.equal(accessProbe('https://youtu.be/abcdefghijk').fetch, 'https://www.youtube.com/watch?v=abcdefghijk');
+});
+
+test('checkAccess marks 404 gone and leaves 403 and unreadable pages for a person', async () => {
+  const read = { Q1: { links: [{ kind: 'full', url: 'https://archive.org/details/a' }, { kind: 'full', url: 'https://archive.org/details/b' },
+    { kind: 'audio', url: 'https://knigavuhe.org/book/c/' }, { kind: 'full', url: 'https://example.org/d' }] } };
+  const http = { get: async url => { if (url.endsWith('/a')) throw new HttpError('HTTP 404', 404); if (url.endsWith('/b')) throw new HttpError('HTTP 403', 403); return { body: '<title>Just a moment</title>' }; } };
+  const rows = await checkAccess(read, http);
+  assert.deepEqual(rows.map(r => r.observed?.access ?? null), ['gone', null, null, null]);
+  assert.ok(rows[1].error && rows[2].error);
+  assert.equal(rows[3].source, '');
+});
+
+test('applyAccess saves levels, orders best first, keeps CRLF, rewrites only changed works and is idempotent', () => {
+  const src = source({ Q1: { links: [{ kind: 'full', url: 'https://archive.org/details/a' }, { kind: 'full', url: 'https://x.org/b', grade: 2 }] },
+    Q2: { links: [{ kind: 'full', url: 'https://y.org/c' }] } }).replaceAll('\n', '\r\n');
+  const rows = [{ q: 'Q1', kind: 'full', lang: 'en', part: '', url: 'https://archive.org/details/a', stored: 'open', observed: { access: 'print_disabled' } }];
+  const first = applyAccess(src, rows);
+  assert.deepEqual(first.changed, ['Q1']);
+  assert.deepEqual(readTable(first.source).Q1.links.map(l => l.access || 'open'), ['open', 'print_disabled']);
+  assert.ok(first.source.includes('\r\n  Q2: '));
+  const again = applyAccess(first.source, rows.map(r => ({ ...r, stored: 'print_disabled' })));
+  assert.deepEqual(again.changed, []);
+  assert.equal(again.source, first.source);
+  const unordered = source({ Q1: { links: [{ kind: 'full', url: 'https://archive.org/details/a' }] },
+    Q2: { links: [{ kind: 'full', url: 'https://x.org/b', grade: 2 }, { kind: 'full', url: 'https://y.org/c' }] } });
+  const scoped = applyAccess(unordered, rows, { qids: ['Q1'] });
+  assert.deepEqual(scoped.changed, ['Q1']);
+  assert.ok(scoped.source.includes(unordered.split('\n').find(line => line.startsWith('  Q2: '))));
+});
+
+test('an open text imported onto a work with only a closed copy updates the work tier and licence', () => {
+  const entry = { w: 3000, tier: 'external', pub: 'Old', links: [{ kind: 'full', url: 'https://archive.org/details/a', site: 'Internet Archive', tier: 'external', access: 'print_disabled' }] };
+  const r = row({ url: 'https://example.org/cc', tier: 't1', license: 'CC BY 4.0', words: '2900' });
+  const out = readTable(mergeFound(source({ Q1: entry }), data(), [r], { now: instant }).source).Q1;
+  assert.equal(out.tier, 't1');
+  assert.equal(out.license, 'CC BY 4.0');
+  assert.equal(out.links[0].url, 'https://example.org/cc');
+});
+
+test('closed copies keep the language on the search list but stay known', () => {
+  const w = loadCatalog(fileURLToPath(new URL('..', import.meta.url))).works.find(w => w.qid === 'Q60788562');
+  assert.equal(w.availability.en.full, false);
+  assert.ok(w.urls.some(u => u.includes('archive.org/details/1989annualworlds0000unse')));
 });

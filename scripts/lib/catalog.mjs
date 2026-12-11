@@ -6,6 +6,7 @@ import { loadResearch } from './research.mjs';
 import { uniqueNames } from './matching.mjs';
 
 import { readAwardRegistry } from './awards.mjs';
+import { CATALOG_ACCESS, catalogUsable } from '../../src/components/catalog.mjs';
 
 export const LANGS = ['en', 'pl', 'ru', 'es'];
 export const FORMS = ['novel', 'novella', 'novelette', 'short story'];
@@ -14,6 +15,25 @@ export function readTable(source) {
   const start = source.indexOf('const READ = {'), end = source.indexOf('const CHANGELOG', start);
   if (start < 0 || end < 0) throw new Error('READ boundaries not found');
   return new Function(source.slice(start, end) + '; return READ;')();
+}
+
+// What readers get: links removed or blocked at their source (`access: gone`) are left out, and a work left with no link
+// loses its entry, so it reads like any work without a source (no tier, no `pub`). Unknown access levels stop the build.
+export function publishedRead(read) {
+  const out = {};
+  for (const [q, entry] of Object.entries(read)) {
+    for (const l of entry.links || []) if (l.access !== undefined && !CATALOG_ACCESS.includes(l.access)) throw new Error(`${q}: unknown access "${l.access}" at ${l.url}`);
+    const links = (entry.links || []).filter(l => l.access !== 'gone');
+    if (links.length || !entry.links?.length) out[q] = { ...entry, links };
+  }
+  return out;
+}
+
+// Rewrites one existing READ entry in place. Each entry is one line in src/index.html.
+export function replaceReadEntry(source, qid, entry) {
+  const pattern = new RegExp(`^  ${qid}: .*,$`, 'm');
+  if (!pattern.test(source)) throw new Error(`${qid}: READ entry is not on one line`);
+  return source.replace(pattern, () => `  ${qid}: ${JSON.stringify(entry).replaceAll('<', '\\u003c')},`);
 }
 
 export function loadCatalog(root, { researchDir = join(root, 'data/research') } = {}) {
@@ -47,7 +67,8 @@ export function loadCatalog(root, { researchDir = join(root, 'data/research') } 
     w.availability = Object.fromEntries(LANGS.map(l => [l, { full: false, audio: false, fragment: false }]));
     w.urls = []; w.knownLinks = [];
     const add = (u, kind, lang = 'en') => { if (u) { const url = cleanUrl(u); w.urls.push(url); if (kind) w.knownLinks.push({ url, kind, lang }); } };
-    for (const l of read[w.qid]?.links || []) { if (w.availability[l.lang || 'en']) w.availability[l.lang || 'en'][l.kind] = true; add(l.url); w.knownLinks.push({ ...l, lang: l.lang || 'en', url: cleanUrl(l.url) }); }
+    // A print-disabled, paid or removed copy keeps the work on the search list; its address still counts as known.
+    for (const l of read[w.qid]?.links || []) { if (w.availability[l.lang || 'en'] && catalogUsable(l)) w.availability[l.lang || 'en'][l.kind] = true; add(l.url); w.knownLinks.push({ ...l, lang: l.lang || 'en', url: cleanUrl(l.url) }); }
     for (const [key, lang, host] of [['r', 'en', 'reactormag.com'], ['lr', 'ru', 'www.litres.ru'], ['lg', 'pl', 'www.legimi.pl']]) {
       if (x[key]) { w.availability[lang].fragment = true; add(new URL(x[key], `https://${host}`).href, 'fragment', lang); }
     }

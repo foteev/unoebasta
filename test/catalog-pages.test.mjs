@@ -5,10 +5,11 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { catalogRoutes } from '../scripts/lib/public-pages.mjs';
 import { scopeByAward, validateAwards } from '../scripts/lib/awards.mjs';
-import { readTable } from '../scripts/lib/catalog.mjs';
-import { catalogHasExcerpt } from '../src/components/catalog.mjs';
+import { publishedRead, readTable } from '../scripts/lib/catalog.mjs';
+import { catalogHasExcerpt, catalogUsable } from '../src/components/catalog.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const publishedTable = () => publishedRead(readTable(read('src/index.html')));
 const registry = JSON.parse(read('data/award-registry.json'));
 const data = { ...JSON.parse(read('data/awards.json')), registry };
 const slugs = JSON.parse(read('data/catalog-slugs.json'));
@@ -162,22 +163,22 @@ test('homepage boot class has a load-failure fallback', () => {
 
 test('homepage summary counts and languages come from the catalog', () => {
   const summary = read('dist/web/index.html').match(/<section id="catalog-summary"[\s\S]*?<\/section>/)[0];
-  const table = readTable(read('src/index.html'));
+  const table = publishedTable();
   const num = re => Number(summary.match(re)[1].replace(/,/g, ''));
   assert.equal(num(/indexes ([\d,]+) winning works/), Object.keys(data.works).length);
   assert.equal(num(/across ([\d,]+) award entries/), data.aw.length);
   const names = new Intl.DisplayNames('en', { type: 'language' });
   const langs = new Set(Object.values(table).flatMap(e => (e.links || []).map(l => l.lang || 'en')));
   for (const lang of langs) assert.match(summary, new RegExp(names.of(lang)), lang);
-  const fullOnly = Object.keys(data.works).filter(q => (table[q]?.links || []).some(l => l.kind === 'full' && !l.part)).length;
+  const fullOnly = Object.keys(data.works).filter(q => (table[q]?.links || []).some(l => l.kind === 'full' && !l.part && catalogUsable(l))).length;
   assert.equal(num(/([\d,]+) works with full-text links/), fullOnly);
 });
 
 test("homepage summary counts use the app's availability rules", () => {
   const summary = read('dist/web/index.html').match(/<section id="catalog-summary"[\s\S]*?<\/section>/)[0];
-  const table = readTable(read('src/index.html'));
+  const table = publishedTable();
   const num = re => Number(summary.match(re)[1].replace(/,/g, ''));
-  const qs = Object.keys(data.works), links = q => table[q]?.links || [];
+  const qs = Object.keys(data.works), links = q => (table[q]?.links || []).filter(catalogUsable);
   const hasExcerpt = q => catalogHasExcerpt(data.ex?.[q], data.gb?.[q]);
   for (const q of ['Q130640575', 'Q17026037', 'Q131445122']) assert.equal(hasExcerpt(q), false, q);
   assert.equal(num(/([\d,]+) with sample excerpts/), qs.filter(hasExcerpt).length);
@@ -185,4 +186,28 @@ test("homepage summary counts use the app's availability rules", () => {
   assert.equal(num(/([\d,]+) serialized in parts/), qs.filter(q => !links(q).some(l => l.kind === 'full' && !l.part) && links(q).some(l => l.kind === 'full' && l.part)).length);
   assert.equal(num(/by ([\d,]+) authors/), Object.keys(data.authors).length);
   for (const s of data.src.split(' · ')) assert.ok(summary.includes(s.replace(/ \(.*\)$/, '')), 'attribution: ' + s);
+});
+
+test('built runtime and public pages leave out gone links and works left without a source', () => {
+  const app = read('dist/web/catalog-app.js');
+  const table = vm.runInNewContext('(' + app.match(/^const READ = (\{.*\});$/m)[1] + ')');
+  const gone = Object.entries(readTable(read('src/index.html'))).flatMap(([q, e]) => e.links.filter(l => l.access === 'gone').map(l => [q, l.url]));
+  for (const [q, url] of gone) {
+    assert.ok(!app.includes(url), url);
+    assert.ok(!read('dist/web/' + routes.work[q] + 'index.html').includes(url), q);
+  }
+  assert.ok(!/"access":"gone"/.test(app));
+  for (const [q, e] of Object.entries(table)) assert.ok(e.links.length > 0, q + ' has no source left but is still in READ');
+  assert.doesNotMatch(read('dist/web/' + routes.work.Q356107 + 'index.html'), /SAudiobooks/);
+});
+
+test('links removed at their source never reach the build', () => {
+  const gone = Object.values(readTable(read('src/index.html'))).flatMap(e => e.links.filter(l => l.access === 'gone').map(l => l.url));
+  assert.ok(gone.length > 0);
+  const app = read('dist/web/catalog-app.js'), portable = read('dist/unoebasta.html');
+  for (const url of gone) { assert.ok(!app.includes(url), url); assert.ok(!portable.includes(url), url); }
+  assert.ok(!read('dist/web/' + routes.work.Q7620415 + 'index.html').includes('knigavuhe.org/book/istorija-tvoejj-zhizni'));
+  const page = read('dist/web/' + routes.work.Q60788562 + 'index.html');
+  assert.match(page, /Only for readers with a print disability/);
+  assert.doesNotMatch(page.match(/<meta name="description" content="([^"]*)"/)[1], /full text/i);
 });

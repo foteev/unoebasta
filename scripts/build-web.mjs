@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { readAwardRegistry, validateAwards } from './lib/awards.mjs';
-import { readTable } from './lib/catalog.mjs';
+import { publishedRead, readTable } from './lib/catalog.mjs';
 import { catalogAwardDirectory, catalogHomeSummary, catalogRoutes, SITE, writePublicPages } from './lib/public-pages.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,13 +63,15 @@ function stripMaintainerReadFields(source) {
   if (!match) throw new Error('READ table is missing');
   const ctx = {};
   vm.runInNewContext('this.READ = ' + match[1], ctx);
-  for (const entry of Object.values(ctx.READ)) {
-    for (const link of entry.links || []) {
+  // A link that scripts/check-access.mjs found removed at its source stays in src/index.html for the maintainer only.
+  const read = publishedRead(ctx.READ);
+  for (const entry of Object.values(read)) {
+    for (const link of entry.links) {
       delete link.evidence;
       delete link.checked_at;
     }
   }
-  return source.replace(match[0], () => 'const READ = ' + safeJson(ctx.READ) + ';');
+  return source.replace(match[0], () => 'const READ = ' + safeJson(read) + ';');
 }
 const template = stripMaintainerReadFields(markers.reduce((acc, [marker, value]) => replaceOnce(acc, marker, value), src));
 const portableDataText = safeJson({ ...data, covers: [] });
@@ -95,7 +97,7 @@ const externalShell = (prefix, boot) => replaceOnce(template, '<style>\n__SITE_C
     `<script defer src="${prefix}catalog-app.js?v=${appVersion}"${boot ? ' onerror="document.documentElement.classList.remove(\'ub-boot\')"' : ''}></script>`);
 const shell = externalShell('../../', false);
 if (/__[A-Z0-9_]+__/.test(shell)) throw new Error('Unreplaced build marker in public shell');
-const read = readTable(src);
+const read = publishedRead(readTable(src));
 const homeStatic = catalogHomeSummary(data, read) + catalogAwardDirectory(data);
 const webHome = replaceOnce(replaceOnce(externalShell('./', true), '<title>unoebasta</title>', homeMetadata), '</main>', homeStatic + '</main>');
 mkdirSync(dist, { recursive: true });

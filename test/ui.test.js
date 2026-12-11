@@ -731,7 +731,7 @@ function selectFilter(group, values = []) {
   checks['about: what you can read today, counted from the data, with a way to help'] = !!covSum && +covSum.textContent.replace(/\D/g, '') === w.eval('Object.keys(WORKS).length') && $$('#about-cov tbody tr').length === 5 && !!$('#about-cov [data-form="feedback"]') && !!$('#about-cov a[href$="docs/search-brief.md"]');
 
   const covStats = w.eval('coverageStats()');
-  checks['coverage: totals count unique works across forms and source kinds'] = covStats.total.all === w.eval('Object.keys(WORKS).length') && covStats.total.full === w.eval("Object.keys(WORKS).filter(q => READ[q]?.links.some(l => l.kind === 'full')).length") && covStats.total.audio === w.eval("Object.keys(WORKS).filter(q => READ[q]?.links.some(l => l.kind === 'audio')).length") && covStats.total.covered < covStats.total.full + covStats.total.frag + covStats.total.audio;
+  checks['coverage: totals count unique works across forms and source kinds'] = covStats.total.all === w.eval('Object.keys(WORKS).length') && covStats.total.full === w.eval("Object.keys(WORKS).filter(q => READ[q]?.links.some(l => l.kind === 'full' && catalogUsable(l))).length") && covStats.total.audio === w.eval("Object.keys(WORKS).filter(q => READ[q]?.links.some(l => l.kind === 'audio' && catalogUsable(l))).length") && covStats.total.covered < covStats.total.full + covStats.total.frag + covStats.total.audio;
   click($('#about-cov [data-cov-view="languages"]'));
   checks['coverage: four-language table includes Russian texts and audio with a deduplicated total'] = $$('#about-cov tbody tr').length === 5 && +$('#about-cov [data-cov-row="ru"] [data-cov-kind="full"]').textContent === covStats.languages.ru.full && covStats.languages.ru.full > 0 && covStats.languages.ru.audio > 0 && +$('#about-cov [data-cov-row="total"] [data-cov-kind="missing"]').textContent === covStats.total.all - covStats.total.covered && covStats.total.full < Object.values(covStats.languages).reduce((n, x) => n + x.full, 0);
   checks['coverage: duplicates and coexisting full text, fragment and audio are independent'] = w.eval(`(() => {
@@ -742,6 +742,30 @@ function selectFilter(group, values = []) {
       const after = coverageStats();
       return after.languages.es.full === before.languages.es.full + 1 && after.languages.es.audio === before.languages.es.audio + 1 && after.languages.es.frag === before.languages.es.frag + 1 && after.total.full === before.total.full && after.total.covered === before.total.covered;
     } finally { READ[q].links = links; WORKS[q].ex = ex; }
+  })()`);
+  checks['access: a closed copy never earns a free tier, is labelled in the panel and sorts after an open copy'] = w.eval(`(() => {
+    const q = Object.keys(WORKS).find(q => !READ[q]);
+    READ[q] = { tier: 't2', links: [{ kind: 'full', url: 'https://archive.org/details/pd', site: 'Internet Archive', access: 'print_disabled' }] };
+    try {
+      if (['t1', 't2', 't2us'].includes(tierOf(q))) return false;
+      if (pickList([]).includes(q) || matchesSourceLanguage(q, [], 'full')) return false;
+      READ[q] = { tier: 'external', links: [READ[q].links[0], { kind: 'full', url: 'https://example.test/open', site: 'Open' }] };
+      const html = readPanelHtml(q);
+      return fullLink(q, ['en']).url === 'https://example.test/open'
+        && html.indexOf('example.test/open') < html.indexOf('archive.org/details/pd')
+        && html.includes(t('acc_print_disabled'));
+    } finally { delete READ[q]; }
+  })()`);
+  checks['access: a closed recording is never the pick button or an audio chip'] = w.eval(`(() => {
+    const q = Object.keys(WORKS).find(q => !READ[q]), saved = prefs.langs; prefs.langs = [LANG];
+    READ[q] = { tier: 'external', links: [
+      { kind: 'audio', lang: LANG, url: 'https://archive.org/details/closed-audio', site: 'Internet Archive', access: 'print_disabled' },
+      { kind: 'audio', lang: LANG === 'en' ? 'pl' : 'en', url: 'https://example.test/open-audio', site: 'Open' }] };
+    try {
+      return !pickRandomCtl(q).includes('closed-audio')
+        && !availHtml(q).includes('av-full"><b>' + LANG.toUpperCase() + '<')
+        && !slipHtml(work(q)).includes('closed-audio');
+    } finally { delete READ[q]; prefs.langs = saved; }
   })()`);
   checks['about: one shared contribution block, two distinct actions and one instructions link'] = $$('#view-about [data-form="feedback"]').length === 1 && $$('#view-about [data-agent-task="batch"]').length === 1 && $$('#view-about a[href$="docs/search-brief.md"]').length === 1 && $('#about-contribute').parentElement.id === 'about-cov';
   click($('#about-cov [data-cov-view="forms"]'));

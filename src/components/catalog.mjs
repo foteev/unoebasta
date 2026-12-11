@@ -47,6 +47,15 @@ export function catalogSlip({ opener, cover, awards, byline, original = '', dura
   </article>`;
 }
 
+// Who can open a source, best first. A link without `access` is open to everyone. scripts/check-access.mjs sets it.
+// borrow: a free account and a free copy (Internet Archive lending library); print_disabled: only readers with a
+// print disability; subscription: a paid plan; gone: removed or blocked at the source, so the build leaves it out.
+export const CATALOG_ACCESS = ['open', 'borrow', 'print_disabled', 'subscription', 'gone'];
+export const catalogAccessRank = l => Math.max(0, CATALOG_ACCESS.indexOf(l.access || 'open'));
+export const catalogUsable = l => catalogAccessRank(l) <= 1;
+// Best first: who can open it, then mirror grade (an open mirror is better than a loan).
+export const catalogLinkOrder = (a, b) => catalogAccessRank(a) - catalogAccessRank(b) || (a.grade || 1) - (b.grade || 1);
+
 export const WPM = 200;
 export const catalogPageCount = (gb, ol) => gb?.n || ol?.n || null;
 export const catalogHasExcerpt = (ex, gb) => !!(ex || (gb && (gb.en || gb.pl || gb.ru || gb.es || gb.s)));

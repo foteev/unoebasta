@@ -53,6 +53,7 @@ Approval requires explicit kind, tier and evidence, plus an estimated word count
 npm ci                                  # once per checkout
 npm run import:pending                  # lists the files in data/found/ that data/imported-found.json does not have yet
 npm run import:pending -- --write       # imports them, records them in data/imported-found.json, reruns coverage
+npm run access -- --write               # labels loans, print-disabled and paid copies; orders links best first
 npm run check:secrets
 npm run build
 npm test
@@ -68,6 +69,45 @@ npm run coverage        # also prints the totals
 ```
 
 The importer validates the whole CSV before writing. It adds links to existing works, preserves their previous sources, handles each language/kind independently and requires consecutive multipart sets. Every distinct reviewed site is retained for each language/kind. Known-permission sources are ordered before unverified external sources within a new batch; publisher preference affects ordering, never eligibility. Alternative copies do not add together their word counts; only numbered parts of the chosen text source are summed. New links on existing works carry their own `added` timestamp; the work keeps its original date so News announces the new recording or text link. Duplicate links are ignored; a second identical import does not change timestamps. Wayback requires `--archive`. Submit the reviewed CSV and resulting catalog changes in a PR; Pages deploys when merged into `main`.
+
+## Source access
+
+A working link is not always a link a reader can open. `npm run access` checks who can open each text and recording in `READ` and orders each work's links from best to worst. The levels, best first, are in `CATALOG_ACCESS` in [`src/components/catalog.mjs`](../src/components/catalog.mjs):
+
+| Level | Meaning | Reader sees |
+|---|---|---|
+| `open` (no field) | Free, no account | the link |
+| `borrow` | Internet Archive lending library: a free account and a free copy | "Free loan with an account" |
+| `print_disabled` | Internet Archive item for readers with a print disability only | "Only for readers with a print disability" |
+| `subscription` | A paid plan (Everand, Scribd books and audiobooks) | "Paid subscription" |
+| `gone` | Removed or blocked at the source | nothing: the build leaves it out |
+
+How each site is checked:
+
+- **Internet Archive** (`archive.org/details|download|stream|embed/<id>`): the item metadata API. An empty answer (`{}`) means no such item; any other answer without `metadata` goes to "To check by hand". `access-restricted-item` with the `inlibrary` collection is `borrow`; without it, the `printdisabled` collection is `print_disabled`. To re-check this rule, compare it with `is_lendable` from the loan API (`https://archive.org/services/loans/loan/?action=availability&identifier=<id>`). They agreed for all 73 restricted catalog items when the rule was written (2026-12-10). Wayback copies are not items and are not checked here.
+- **YouTube**: the watch page's `playabilityStatus`. `ERROR` is `gone`. Login, age and region screens are left for a person. oEmbed is not used: it also refuses videos whose owner turned off embedding.
+- **knigavuhe**: `class="book_blocked"` (rights holder's request) is `gone`; a page with the player is `open`.
+- **Everand, Scribd `/book/` and `/audiobook/`**: `subscription` by address. Scribd `/document/` uploads have a guest view and are not ruled.
+- **Other sites** are not probed. [`check-links.mjs`](../scripts/check-links.mjs) still checks that they answer.
+
+A probe that cannot tell (a timeout, a bot check, an unknown page) changes nothing and lists the link under "To check by hand". A 404 or 410 is `gone`.
+
+```sh
+npm run access                    # report only
+npm run access -- --write         # save the levels in src/index.html and reorder links best first
+npm run access -- --qid Q123,Q456 # check, and with --write change, these works only
+npm run access -- --fresh         # ignore answers cached in the last 20 hours
+```
+
+`--write` rewrites only the works whose levels or order change. Order is access first, then mirror grade: an open mirror comes before a loan. The sources panel and the public work pages list every copy in that order, with the label of each closed one.
+
+A free source is an open copy or a loan (`catalogUsable`). A `print_disabled` or `subscription` copy is listed and labelled, but it is not a free source. The Read button and the Listen options open only free sources. The ▶ free-text mark, the Full text and Audio filters, the language chips, the "Free to read" search group, Home picks, other-language picks, the front-page counters and `coverage.csv` count only free sources. The work's tier badge ("Free online at the publisher") is not shown when every text is closed. The importer also ignores a closed copy when it decides whether a new free text sets the work's tier, words and licence.
+
+A `gone` link stays in `src/index.html` until a maintainer replaces or removes it. The build, the public pages and `coverage.csv` leave it out (`publishedRead` in `scripts/lib/catalog.mjs`). A work left with no link loses its entry, so it reads like any work without a source. An `access` value outside `CATALOG_ACCESS` stops the build.
+
+The report ends with "No usable source": each language and kind whose every link is closed to most readers. The search pipeline treats these as missing (`print_disabled`, `subscription` and `gone` links do not set `availability`, the same rule as `coverage.csv`), so `npm run search:continue` looks for a better source there. Their addresses still count as known, so a candidate with the same URL is not proposed again.
+
+The weekly **Links** workflow runs `check-access.mjs --check` as its `access` job. The job fails when the catalog differs from what the sources say. Run `npm run access -- --write` locally, review the diff, and commit it with a PR.
 
 ## GitHub Actions
 
