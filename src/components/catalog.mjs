@@ -53,8 +53,11 @@ export function catalogSlip({ opener, cover, awards, byline, original = '', dura
 export const CATALOG_ACCESS = ['open', 'borrow', 'print_disabled', 'subscription', 'gone'];
 export const catalogAccessRank = l => Math.max(0, CATALOG_ACCESS.indexOf(l.access || 'open'));
 export const catalogUsable = l => catalogAccessRank(l) <= 1;
-// Best first: who can open it, then mirror grade (an open mirror is better than a loan).
-export const catalogLinkOrder = (a, b) => catalogAccessRank(a) - catalogAccessRank(b) || (a.grade || 1) - (b.grade || 1);
+// The Internet Archive and its Wayback Machine: always accepted, but any other source of the same level comes first.
+export const catalogFromArchive = l => /^https?:\/\/(?:[^/]+\.)?archive\.org(?:[/:?#]|$)/i.test(l.url || '');
+// Best first: who can open it, then mirror grade (an open mirror is better than a loan), then archive copies last.
+export const catalogLinkOrder = (a, b) => catalogAccessRank(a) - catalogAccessRank(b) || (a.grade || 1) - (b.grade || 1)
+  || catalogFromArchive(a) - catalogFromArchive(b);
 
 export const WPM = 200;
 export const catalogPageCount = (gb, ol) => gb?.n || ol?.n || null;

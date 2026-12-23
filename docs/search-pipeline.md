@@ -1,6 +1,6 @@
 # Search and review pipeline
 
-The discovery CLI reads the versioned `awards.json`, `READ` table, previous `data/found/*.csv` files and `data/research/` registry. It does not need a live GitHub download of `coverage.csv` or a backend. Google Books requires an API key; the other six providers work without one. The [search brief](search-brief.md) remains the authority for rights and manual verification. See [language versions and research notes](research.md) for aliases, potential sources and manual follow-ups.
+The discovery CLI reads the versioned `awards.json`, `READ` table, previous `data/found/*.csv` files and `data/research/` registry. It does not need a live GitHub download of `coverage.csv` or a backend. Google Books requires an API key; the other providers work without one. The [search brief](search-brief.md) remains the authority for rights and manual verification. See [language versions and research notes](research.md) for aliases, potential sources and manual follow-ups.
 
 ## Collect candidates
 
@@ -13,7 +13,7 @@ npm run search -- run --lang en --kind full --forms "short story,novelette" --li
 npm run search -- list
 ```
 
-Providers: `clarkesworld`, `escapepod`, `podcastle`, `pseudopod` (English publisher search pages), `gutenberg` (official metadata CSV), `librivox` (human recordings) and `google` (book previews). Narrow a run with `--providers gutenberg,librivox`, `--qid Q123,Q456`, `--lang es` or `--kind audio`. Use `--lead LEAD_ID` to run one automatic source task. Non-English searches use known translated titles and curated aliases. Missing titles create bibliography tasks without making provider requests; these adapters do not discover translation titles.
+Providers: `worldswithoutend` (publisher excerpts and links to free copies), `google` (book previews, for short fiction also inside collections), `clarkesworld`, `escapepod`, `podcastle`, `pseudopod` (English publisher search pages), `archive` (books and magazine issues on archive.org that ISFDB lists for a story), `gutenberg` (official metadata CSV) and `librivox` (human recordings). Works without any link are searched first; `--no-link` searches only those. Narrow a run with `--providers gutenberg,librivox`, `--qid Q123,Q456`, `--lang es` or `--kind audio`. Use `--lead LEAD_ID` to run one automatic source task. Non-English searches use known translated titles and curated aliases. Missing titles create bibliography tasks without making provider requests or using the limit; these adapters do not discover translation titles.
 
 ### Google Books key
 
@@ -23,7 +23,7 @@ For Actions, add a repository secret named `GOOGLE_BOOKS_API_KEY` under **Settin
 
 The CLI sends the key in the `x-goog-api-key` header only to the HTTPS Books API endpoint, rejects redirects for those requests and redacts reflected key values from responses and errors. URLs, artifacts and the static page contain no key. Without configuration, Google checks are marked `configuration_required` without making requests; other providers continue. Once configured, these checks retry automatically on the next run. Auth/quota failures remain `blocked`, never `not_found`.
 
-Completed checks resume for seven days for the same work, language, format, provider and title/name variants. Completed checks do not consume the next batch's limit, so another run advances through the catalog. Errors and blocked requests are retried on the next invocation. `--refresh` repeats completed checks; successful HTTP responses still use their seven-day cache. Delete `.cache/search/http` to force fresh network requests. Historical `kind=none` rows remain research notes and never block a whole language; `--retry-searched` is retained as an alias for `--refresh`.
+A completed check is not repeated for the same work, language, format, provider and title/name variants until the source's `recheck_days` in `data/research/sources.json` have passed: 180 for the magazines, archive.org and Gutenberg, 90 for LibriVox and Worlds Without End, 30 for Google. An inconclusive check is repeated after 7 days. Completed checks do not consume the next batch's limit, so another run advances through the catalog. Errors and blocked requests are retried on the next invocation. `--refresh` repeats completed checks; successful HTTP responses still use their seven-day cache. Delete `.cache/search/http` to force fresh network requests. Historical `kind=none` rows remain research notes and never block a whole language; `--retry-searched` is retained as an alias for `--refresh`.
 
 Requests are sequential, with a per-host queue, a 30-second timeout, up to two retries for network errors/429/5xx, exponential backoff and `Retry-After`. LibriVox requests are spaced by at least five seconds. Responses over 64 MiB are rejected. Local successful-response caching avoids repeat downloads of the Gutenberg catalog. State is atomically saved after each provider check, including failures; an interrupted in-flight request is repeated on resume. Keep one process per state file.
 
@@ -33,7 +33,7 @@ Requests are sequential, with a per-host queue, a 30-second timeout, up to two r
 
 Automatic discovery is deliberately conservative about title, author and language. It cannot prove that a story is complete, a translation is authorized or a preview includes the target story. Magazine pages with an unconfirmed author remain visibly marked. Matching uses exact normalized title variants and localized author names/initials, not title-only fuzzy similarity. All coauthors must match. Some real editions will therefore be missed. A page offering both text and audio can have separate review tasks; known links are scoped by language and format.
 
-Open each candidate URL. Check the work and all authors, edition/language, complete text or human recording, access without login and rights. For a collection, locate the target story in the visible pages. Google Books records include `country` and `viewability`; availability can differ elsewhere. Gutenberg and LibriVox rights require a manual check and normally use `t2us`, not worldwide public domain.
+Open each candidate URL. Check the work and all authors, edition/language, complete text or human recording, access without login and rights. For a collection, locate the target story in the visible pages. An `archive` candidate names the book or issue, not the story: use "Search inside", note the first and last page, and for an open scan read the first and last lines. Google Books records include `country` and `viewability`; availability can differ elsewhere. Gutenberg and LibriVox rights require a manual check and normally use `t2us`, not worldwide public domain.
 
 ```sh
 npm run search -- approve --id CANDIDATE_ID --kind full --tier t2 --words 6200 --pub "Magazine #100" --evidence "Opened publisher page; correct author, complete English story, no paywall"
@@ -43,7 +43,7 @@ npm run search -- export --out data/found/2026-11-03.csv
 
 Approval requires explicit kind, tier and evidence, plus an estimated word count for full text. Optional fields: `--title`, `--license`, `--pub`, `--part`, `--archive yes`. Each part must be approved separately. Export writes exactly the 15 columns from the brief, includes only approved links still absent from the catalog, and refuses to overwrite an existing file. Neither discovery nor export modifies the page.
 
-`not_found` means no exact match in a named provider query, not that the work is unavailable everywhere. Truncated/uncertain searches are `inconclusive`; HTTP errors and blocks are separate outcomes. Record new negative results with their exact search scope in the [research registry](research.md#plan-and-follow-up) or in the matching batch note. `kind=none` rows are historical inputs for registry seeding. The findings submission validator rejects them in new CSVs.
+`not_found` means no exact match in a named provider query, not that the work is unavailable everywhere. Whether a work was really searched is in the [search record](research.md#search-steps). Truncated/uncertain searches are `inconclusive`; HTTP errors and blocks are separate outcomes. Record new negative results with their exact search scope in the [research registry](research.md#plan-and-follow-up) or in the matching batch note. `kind=none` rows are historical inputs for registry seeding. The findings submission validator rejects them in new CSVs.
 
 ## Import and publish
 
@@ -68,7 +68,7 @@ node scripts/merge-found.mjs data/found/2026-11-03.csv
 npm run coverage        # also prints the totals
 ```
 
-The importer validates the whole CSV before writing. It adds links to existing works, preserves their previous sources, handles each language/kind independently and requires consecutive multipart sets. Every distinct reviewed site is retained for each language/kind. Known-permission sources are ordered before unverified external sources within a new batch; publisher preference affects ordering, never eligibility. Alternative copies do not add together their word counts; only numbered parts of the chosen text source are summed. New links on existing works carry their own `added` timestamp; the work keeps its original date so News announces the new recording or text link. Duplicate links are ignored; a second identical import does not change timestamps. Wayback requires `--archive`. Submit the reviewed CSV and resulting catalog changes in a PR; Pages deploys when merged into `main`.
+The importer validates the whole CSV before writing. It adds links to existing works, preserves their previous sources, handles each language/kind independently and requires consecutive multipart sets. Every distinct reviewed site is retained for each language/kind. Known-permission sources are ordered before unverified external sources within a new batch; publisher preference affects ordering, never eligibility. Alternative copies do not add together their word counts; only numbered parts of the chosen text source are summed. New links on existing works carry their own `added` timestamp; the work keeps its original date so News announces the new recording or text link. Duplicate links are ignored; a second identical import does not change timestamps. Wayback requires `--archive` (also `npm run import:pending -- --write --archive`). Submit the reviewed CSV and resulting catalog changes in a PR; Pages deploys when merged into `main`.
 
 ## Source access
 
@@ -77,9 +77,9 @@ A working link is not always a link a reader can open. `npm run access` checks w
 | Level | Meaning | Reader sees |
 |---|---|---|
 | `open` (no field) | Free, no account | the link |
-| `borrow` | Internet Archive lending library: a free account and a free copy | "Free loan with an account" |
+| `borrow` | Internet Archive lending library or a participating public library: a free account or an eligible library card and an available copy | "Free loan with an account" |
 | `print_disabled` | Internet Archive item for readers with a print disability only | "Only for readers with a print disability" |
-| `subscription` | A paid plan (Everand, Scribd books and audiobooks) | "Paid subscription" |
+| `subscription` | A paid plan (Everand, Scribd books and audiobooks, unless a reader's check says otherwise) | "Paid subscription" |
 | `gone` | Removed or blocked at the source | nothing: the build leaves it out |
 
 How each site is checked:
@@ -88,7 +88,8 @@ How each site is checked:
 - **YouTube**: the watch page's `playabilityStatus`. `ERROR` is `gone`. Login, age and region screens are left for a person. oEmbed is not used: it also refuses videos whose owner turned off embedding.
 - **knigavuhe**: `class="book_blocked"` (rights holder's request) is `gone`; a page with the player is `open`.
 - **Everand, Scribd `/book/` and `/audiobook/`**: `subscription` by address. Scribd `/document/` uploads have a guest view and are not ruled.
-- **Other sites** are not probed. [`check-links.mjs`](../scripts/check-links.mjs) still checks that they answer.
+- **A reader's check beats the address rule.** When `data/source-reviews.json` has an entry for the address with an `access` field (`"access": "open"`), that level is used. An entry with `scope_confirmed` and no `access` keeps the saved level and puts the link under "To check by hand".
+- **Other sites** are not probed. An explicit source review sets the access level, including verified participating-library loans. [`check-links.mjs`](../scripts/check-links.mjs) still checks that they answer.
 
 A probe that cannot tell (a timeout, a bot check, an unknown page) changes nothing and lists the link under "To check by hand". A 404 or 410 is `gone`.
 
@@ -99,7 +100,7 @@ npm run access -- --qid Q123,Q456 # check, and with --write change, these works 
 npm run access -- --fresh         # ignore answers cached in the last 20 hours
 ```
 
-`--write` rewrites only the works whose levels or order change. Order is access first, then mirror grade: an open mirror comes before a loan. The sources panel and the public work pages list every copy in that order, with the label of each closed one.
+`--write` rewrites only the works whose levels or order change. Order is access first, then mirror grade, then archive copies (archive.org and Wayback) last. So an archive copy follows every ordinary source of the same access level, a grade-2 mirror follows an archive copy, and an open copy of any kind comes before a loan. The sources panel and the public work pages list every copy in that order, with the label of each closed one.
 
 A free source is an open copy or a loan (`catalogUsable`). A `print_disabled` or `subscription` copy is listed and labelled, but it is not a free source. The Read button and the Listen options open only free sources. The ▶ free-text mark, the Full text and Audio filters, the language chips, the "Free to read" search group, Home picks, other-language picks, the front-page counters and `coverage.csv` count only free sources. The work's tier badge ("Free online at the publisher") is not shown when every text is closed. The importer also ignores a closed copy when it decides whether a new free text sets the work's tier, words and licence.
 

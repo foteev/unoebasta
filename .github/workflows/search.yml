@@ -17,7 +17,7 @@ on:
         default: '50'
       providers:
         description: Comma-separated providers
-        default: clarkesworld,escapepod,podcastle,pseudopod,google
+        default: worldswithoutend,google,clarkesworld,escapepod,podcastle,pseudopod,archive
       qids:
         description: Optional comma-separated QIDs
         default: ''

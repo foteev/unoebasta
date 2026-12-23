@@ -1,0 +1,13 @@
+# Search follow-up
+
+Verified guest previews in a real Chromium browser:
+
+- Q134694537, The Dragonfly Gambit: https://bpl.overdrive.com/media/10860209 opens the public sample. Prologue and chapter One contain narrative text. Imported the sample address.
+- Q131462030, Linghun: https://bpl.overdrive.com/library/grades6-8/media/9691548 opens the public sample. The reader contains the Wenqi chapter in addition to the front matter. Imported the sample address. Spanish publisher confirms translator José Ángel de Dios at https://dilatandomenteseditorial.com/linea-general/183-linghun-de-ai-jiang.html.
+- Q134973499, Silk and Cotton and Linen and Blood: the guest sample at https://mcpl.overdrive.com/media/9450826 contains the first stories of New Suns 2. Target text was not reached. A second collection lead is The Best Horror of the Year, Volume Seventeen; the Google Books collection candidate is https://books.google.com/books?id=6dSYEQAAQBAJ.
+- Q125919141, Incident at Bear Creek Lodge: the guest sample at https://freelibrary.overdrive.com/media/9257006 contains The Wishing Pool and Haint in the Window. Target text was not reached. Other Terrors and The Best Horror of the Year Volume Fifteen also contain the story.
+- Q130944314, The Unlicensed Magician: the guest sample of Dreadful Young Ladies from https://winnipeg.overdrive.com/library/magazines/media/3550685 contains the opening story and did not verify the target. A published passage is available in the University of Vermont podcast transcript and has been imported separately.
+
+Additional verified findings in this search: Towing Jehovah (Everand public chapter preview), Read After Burning (two quoted narrative passages in an academic paper), Pomegranates (author launch post), A Midsummer Night's Dream (actual comic panels in a review), The Unlicensed Magician (University of Vermont transcript), The Hermit of Houston (magazine review quotes a short passage from page 124). All imported as fragments. The full PDF of Towing Jehovah returned by search stops partway through the novel; it was not classified as full.
+
+Remaining no-link titles need more work. For The Somewhere Doors, More Shapes Than One is available at archive.org/details/moreshapesthanon00chap only to print-disabled readers. Ancestors and Others also contains both Chappell stories, pp. 105 and 241 respectively. Raptor appears in Heartwood; a Fantasy Hive excerpt is a different story. A Crowd of Bone appears in Trampoline and Cloud & Ashes, and the Google Books page 23 is unavailable in the guest region. Seek further visible pages or a longer publisher excerpt.

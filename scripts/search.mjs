@@ -7,7 +7,7 @@ import { CachedHttp, writeJson } from './lib/http.mjs';
 import { PROVIDERS } from './lib/providers.mjs';
 import { loadState, runSearch, reviewCandidate, approvedRows } from './lib/search.mjs';
 import { toCsv } from './lib/csv.mjs';
-import { loadResearch, saveResearch, mergeResearch, addLead } from './lib/research.mjs';
+import { loadResearch, saveResearch, mergeResearch, addLead, withoutLink } from './lib/research.mjs';
 import { continueSearch, CONTINUE_PROVIDERS } from './lib/continue-search.mjs';
 
 import { readAwardRegistry, scopeByAward } from './lib/awards.mjs';
@@ -15,14 +15,15 @@ import { readAwardRegistry, scopeByAward } from './lib/awards.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HELP = `Usage: npm run search -- <continue|run|list|approve|reject|export> [options]
   continue: --lang all|en|pl|ru|es --limit 50 (total across languages; default all)
+       --no-link: only works without any free text, excerpt or recording (run and continue)
        --concurrency 1..4 (default 3 concurrent providers; per-host limits still apply)
        Plan follow-ups, discover, preserve candidates/notes and write report.json. Repeat to advance.
        npm run search:continue -- --limit 50
   run: --lang en|pl|ru|es --kind all|full|audio|fragment --limit 50
-       --providers clarkesworld,escapepod,podcastle,pseudopod,gutenberg,librivox,google
+       --providers worldswithoutend,google,clarkesworld,escapepod,podcastle,pseudopod,archive,gutenberg,librivox
        --award CODE (run and continue) --qid Q123,Q456 --forms "short story,novelette" --lead LEAD_ID --refresh
   list: prints candidate IDs, URLs, proposed kinds and review status
-  approve: --id ID --kind full|audio|fragment --tier t1|t2|t2us|frag
+  approve: --id ID --kind full|audio|fragment --tier t1|t2|t2us|external|frag
            --evidence "Opened page; author, language, completeness and rights verified"
            [--words N --license "CC ..." --pub "..." --title "..." --part N --archive yes]
   reject: --id ID --evidence "Reason"
@@ -35,7 +36,7 @@ const HELP = `Usage: npm run search -- <continue|run|list|approve|reject|export>
 
 try {
   const [command = 'help', ...args] = process.argv.slice(2), opts = {};
-  const booleans = ['retry-searched', 'refresh'];
+  const booleans = ['retry-searched', 'refresh', 'no-link'];
   const allowed = new Set(['award', 'lang', 'kind', 'limit', 'concurrency', 'providers', 'qid', 'forms', 'lead', 'research-dir', 'id', 'evidence', 'tier', 'words', 'license', 'pub', 'title', 'part', 'archive', 'out', 'state', 'cache', ...booleans]);
   for (let i = 0; i < args.length; i++) {
     const name = args[i].replace(/^--/, '');
@@ -46,8 +47,10 @@ try {
   if (command === 'help' || command === '--help') { console.log(HELP); }
   else {
     if (opts.award && !['run', 'continue'].includes(command)) throw new Error('--award is available for run and continue');
+    if (opts['no-link'] && !['run', 'continue'].includes(command)) throw new Error('--no-link is available for run and continue');
     const scopedCatalog = researchDir => {
       const catalog = loadCatalog(root, { researchDir });
+      if (opts['no-link']) catalog.works = catalog.works.filter(withoutLink);
       return opts.award ? scopeByAward(catalog, readAwardRegistry(root), opts.award) : catalog;
     };
     const statePath = resolve(root, opts.state || '.cache/search/state.json'), state = loadState(statePath);

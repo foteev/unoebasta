@@ -11,19 +11,32 @@ These files are versioned with the project, separately from disposable HTTP cach
 | `aliases.json` | Published title variants and localized author names, each with language and provenance |
 | `sources.json` | Source capabilities, languages, automatic/manual mode and default next action |
 | `leads.jsonl` | Leads, publication references, uncertainties, notes, next actions, review decisions and recheck dates |
-| `checks.jsonl` | Append-only outcomes scoped to work, language, format, provider and exact title/name variants |
+| `checks.jsonl` | Append-only outcomes of single source checks, scoped to work, language, format, provider and exact title/name variants |
+| `steps.jsonl` | The search record of each work: which step was done, the exact searches, what was seen |
 
 A lead needs a hint and its origin. It can refer to an anthology, translator, issue or ISBN without having a URL. A hint is not counted as coverage. `open`, `needs_title`, `candidate`, `searched`, `inconclusive`, `blocked`, `confirmed`, `rejected` and `deferred` distinguish the stages. `confirmed` on a title task means a sourced title was recorded; on an availability task it means a candidate passed explicit review. Publication still requires CSV import.
 
-Notes are timestamped and survive repeated discovery, checkpoint imports and lost HTTP caches. Rejected candidates retain their reasons; an automatic search can be repeated later without reopening the same rejected candidate. Deferred tasks pause requests until their recheck date, or indefinitely when no date is set. Use one writer per research directory and state file.
+Notes are timestamped and survive repeated discovery, checkpoint imports and lost HTTP caches. Rejected candidates retain their reasons; an automatic search can be repeated later without reopening the same rejected candidate. Deferred tasks pause requests until their recheck date, or indefinitely when no date is set. Use one writer per research directory and state file. `steps.jsonl` is separate: `steps` and `step` are safe while a search runs.
+
+## Search steps
+
+A check says "this source had no match". It never says that a work was searched. The search record does: nine steps (`web`, `excerpt`, `author`, `collection`, `ru`, `pl`, `es`, `audio`, `archive`), described in [continue search](continue-search.md#one-batch).
+
+```sh
+npm run research -- steps --limit 10
+npm run research -- steps --qid Q123
+npm run research -- step --qid Q123 --step author --result nothing --tried "https://example.org/free-stories" --evidence "Opened the author's list of free stories; the work is not on it"
+```
+
+`steps` lists the works without any link, least searched first, with their open steps. `step` needs the exact searches or addresses (separated by ` | `) and what was seen. `web` needs two different searches. A step with the result `blocked` stays open, and a record counts for 180 days. A work may be called "not found" only when every step is done.
 
 ## Languages and matching
 
 English, Polish, Russian and Spanish have independent coverage. Canonical titles come from the catalog; curated aliases extend them without overwriting catalog values. Author matching accepts the localized name, canonical name and sourced aliases, and checks **every** coauthor. Titles are compared exactly after case, accent and punctuation normalization. Homonymous works by different authors remain distinct.
 
-Google Books queries use up to eight title/name combinations; LibriVox and magazine searches use up to eight title variants. A truncated search is inconclusive when it finds no candidate. This is a bounded search, not an exhaustive census of editions or translations.
+For short fiction, Google Books also looks inside the author's collections and anthologies. Google Books queries use up to eight title/name combinations; LibriVox and magazine searches use up to eight title variants. A truncated search is inconclusive when it finds no candidate. This is a bounded search, not an exhaustive census of editions or translations.
 
-If no translated title is known, the planner creates a `needs_title` task pointing to the relevant bibliography where a catalog ID exists. Discovery makes no title-based provider request for that task. Add a published title with its source; do not invent a translation of the English title. The next invocation loads the alias and can search for availability.
+If no translated title is known, the planner creates a `needs_title` task pointing to the relevant bibliography where a catalog ID exists. Discovery makes no title-based provider request for that task. Add a published title with its source; do not invent a translation of the English title. The next invocation loads the alias and can search for availability. Title tasks do not use the batch limit. A title found during a search belongs in `aliases.json`, not only in a note.
 
 ```sh
 npm run research -- list --lang ru --status needs_title
@@ -41,8 +54,10 @@ npm run research -- alias --type authors --qid Q456 --lang ru --value "Localized
 | --- | --- | --- |
 | Gutenberg | EN, PL, RU, ES | Automatic metadata match for full text |
 | LibriVox | EN, PL, RU, ES | Automatic match for human audio |
-| Google Books | EN, PL, RU, ES | Automatic preview candidates; key required; country recorded |
+| Worlds Without End | EN | Automatic: publisher excerpts and links to free copies at authors' and publishers' sites |
+| Google Books | EN, PL, RU, ES | Automatic preview candidates, also inside collections; key required; country recorded |
 | Clarkesworld, Escape Pod, PodCastle, PseudoPod | EN | Automatic publisher-page candidates for full text/audio |
+| Internet Archive (`archive`) | EN | Automatic: the anthologies, collections and magazine issues that ISFDB lists for the work, as open items or loans |
 | Legimi | PL | Manual official fragment check |
 | LitRes | RU | Manual official fragment check |
 | Casa del Libro, Planeta | ES | Manual official fragment check |
@@ -73,7 +88,7 @@ npm run research -- check --id LEAD_ID --status inconclusive --evidence "Opened 
 npm run research -- update --id LEAD_ID --status deferred --recheck-after 2026-12-01T00:00:00Z --evidence "Publisher says the sample will be added later"
 ```
 
-`check` supports `not_found`, `blocked` and `inconclusive` for a specific format. A check on a publication lead includes that publication/URL in its scope and does not suppress another edition. A negative automatic query is reusable for seven days only for the same language, format, provider and title/name variants. New aliases or another source create a different query. Errors, blocks and missing configuration are retried; they never prove absence.
+`check` supports `not_found`, `blocked` and `inconclusive` for a specific format. A check on a publication lead includes that publication/URL in its scope and does not suppress another edition. A negative automatic query is reused only for the same language, format, provider and title/name variants, and only until the source's `recheck_days` in `sources.json` have passed (180 for the magazines, archive.org and Gutenberg, 90 for LibriVox and Worlds Without End, 30 for Google; 7 when a source has none). An inconclusive one is repeated after 7 days. New aliases or another source create a different query. Errors, blocks and missing configuration are retried; they never prove absence.
 
 When a manual lead produces a plausible URL, put it through the existing review workflow:
 

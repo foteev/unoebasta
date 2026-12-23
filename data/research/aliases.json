@@ -280,6 +280,48 @@
       "value": "Tajemne miejsce",
       "origin": "https://www.isfdb.org/cgi-bin/title.cgi?1990320 (1990)",
       "recorded_at": "2026-12-11T16:52:38.871Z"
+    },
+    {
+      "qid": "Q18393427",
+      "lang": "ru",
+      "value": "Первый полёт «Беллерофонта»",
+      "origin": "https://fantlab.ru/work209259",
+      "recorded_at": "2026-12-22T15:43:04.529Z"
+    },
+    {
+      "qid": "Q105686078",
+      "lang": "ru",
+      "value": "Где ангелы сражаются",
+      "origin": "https://fantlab.ru/work232213",
+      "recorded_at": "2026-12-22T15:43:07.364Z"
+    },
+    {
+      "qid": "Q30015447",
+      "lang": "ru",
+      "value": "Долгое падение вверх",
+      "origin": "https://fantlab.ru/work891927",
+      "recorded_at": "2026-12-22T15:43:10.317Z"
+    },
+    {
+      "qid": "Q21557555",
+      "lang": "pl",
+      "value": "W poszukiwaniu Weyr",
+      "origin": "https://encyklopediafantastyki.pl/index.php?title=W_poszukiwaniu_Weyr (Klubowe, 1985, tr. Jerzy Marek G.)",
+      "recorded_at": "2026-12-22T15:43:13.291Z"
+    },
+    {
+      "qid": "Q131462030",
+      "lang": "es",
+      "value": "Linghun",
+      "origin": "https://www.casadellibro.com/libro-linghun/9788412754773/15949970",
+      "recorded_at": "2026-12-22T18:20:22.456Z"
+    },
+    {
+      "qid": "T102233",
+      "lang": "es",
+      "value": "La biblioteca",
+      "origin": "https://eljardindelsuenoinfinito.blogspot.com/2015/12/historias-imposibles-de-zoran-zivkovic_13.html",
+      "recorded_at": "2026-12-22T18:49:46.426Z"
     }
   ],
   "authors": [

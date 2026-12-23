@@ -18,7 +18,7 @@ Open `dist/web/index.html` over HTTP (or `dist/unoebasta.html` from `file://` wi
 The repository has two test layers:
 
 1. **Unit, pipeline and UI tests (`npm test`)**:
-   - Node test runner executes unit tests: `pipeline.test.mjs`, `research.test.mjs`, `contributions.test.mjs` and `catalog-pages.test.mjs`.
+   - Node test runner executes unit tests: `pipeline.test.mjs`, `research.test.mjs`, `search-steps.test.mjs`, `contributions.test.mjs`, `catalog-pages.test.mjs` and `source-access.test.mjs`.
    - `test/ui.test.js` tests catalog interactions, filters, reading views and shelf persistence in jsdom.
 
 2. **Mobile shelf and browser tests**:
@@ -66,6 +66,7 @@ On Windows, the build accepts CRLF source files. File URL paths in tests use `fi
 | `scripts/lib/` | Shared library modules for catalog parsing, CSV handling, HTTP caching and providers. |
 | `test/pipeline.test.mjs` | Pipeline, CSV parsing, import idempotency and provider matching tests. |
 | `test/research.test.mjs` | Source plans, registry persistence, checks and continuation tests. |
+| `test/search-steps.test.mjs` | Search record of each work, search order, Worlds Without End, collections and archive.org lookups. |
 | `test/contributions.test.mjs` | Pull request contribution intake and data validation tests. |
 | `test/catalog-pages.test.mjs` | Public work and author page generation tests. |
 | `test/ui.test.js` | Browser behavior tests in jsdom. |

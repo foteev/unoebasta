@@ -1420,8 +1420,9 @@
         "full"
       ],
       "status": "scope_confirmed",
-      "checked_at": "2026-11-06T20:10:29.468Z",
-      "reason": "A reader confirmed the direct Everand preview. With tracking removed, the guest reader opens the Interstellar Flight Press edition. Its contents open Ledbetter's title story. Verified 25 successive pages from the opening to the final page and the transition to Broken Wings. About 7,800 words. The preview covers this complete story within the paid collection."
+      "checked_at": "2026-12-22T16:26:00.664Z",
+      "access": "subscription",
+      "reason": "On 2026-12-22 the owner opened the address and saw a preview only, so the complete story needs a subscription. Earlier check, 2026-11-06: a reader confirmed the direct Everand preview. With tracking removed, the guest reader opens the Interstellar Flight Press edition. Its contents open Ledbetter's title story. Verified 25 successive pages from the opening to the final page and the transition to Broken Wings. About 7,800 words. The preview covers this complete story within the paid collection."
     },
     {
       "qid": "Q92432227",
@@ -1434,6 +1435,30 @@
       "status": "scope_confirmed",
       "checked_at": "2026-11-06T23:02:42.445Z",
       "reason": "A reader confirmed the complete A Small Room in Koboldtown narration after being asked to check the ending. The standalone episode is narrated by Cheyenne Wright. The visible story text on the episode page remains an opening excerpt."
+    },
+    {
+      "qid": "Q134973499",
+      "lang": "en",
+      "url": "https://mcpl.overdrive.com/media/9450826",
+      "allowed_kinds": [
+        "full"
+      ],
+      "status": "scope_confirmed",
+      "access": "borrow",
+      "checked_at": "2026-12-23T03:37:34.319Z",
+      "reason": "Owner accepts participating-library-card loans on 2026-12-23. Licensed Solaris ebook ISBN 9781786188571; library catalog and ISFDB confirm the anthology contains the exact story as story six. Guest sample stops before the story; loan requires an eligible library card. No borrowing or full-text inspection performed."
+    },
+    {
+      "qid": "T3483820",
+      "lang": "en",
+      "url": "https://www.hoopladigital.com/ebook/heartwood-dan-coxon/17347886",
+      "allowed_kinds": [
+        "full"
+      ],
+      "status": "scope_confirmed",
+      "access": "borrow",
+      "checked_at": "2026-12-23T03:37:34.319Z",
+      "reason": "Owner accepts participating-library-card loans on 2026-12-23. Hoopla guest catalog confirms English PS Publishing ebook, 2024, 597 pages; author and editor contents confirm story four. Requires an eligible library card; no guest preview, borrowing or full-text inspection performed."
     }
   ]
 }

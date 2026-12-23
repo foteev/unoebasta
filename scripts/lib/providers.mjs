@@ -3,10 +3,12 @@ import { parseCsv, cleanUrl } from './csv.mjs';
 
 import { normalize, titleMatch, authorMatch, titlesFor, allAuthors, queryVariants } from './matching.mjs';
 export { normalize, titleMatch, authorMatch } from './matching.mjs';
+import { archiveItems } from './archive-search.mjs';
 export const PROVIDER_VERSION = 2;
 const matchesTitle = (w, lang, title) => titlesFor(w, lang).some(t => titleMatch(t, title));
 const dedupe = rows => [...new Map(rows.map(c => [c.url, c])).values()];
 const json = r => { try { return JSON.parse(r.body); } catch { throw new Error(`Invalid JSON from ${r.url}`); } };
+const hostKey = url => new URL(url).hostname.replace(/^www\./, '');
 const list = value => Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [];
 const LANGUAGE = { en: 'English', pl: 'Polish', ru: 'Russian', es: 'Spanish' };
 const baseCandidate = (w, lang, response, values) => ({ qid: w.qid, title: w.titles[lang], form: w.form, lang,
@@ -73,7 +75,79 @@ async function google(w, lang, http) {
         pub: `${b.volumeInfo.publisher || ''} ${b.volumeInfo.publishedDate || ''}`.trim(),
         notes: 'Preview depends on country. Open visible pages and check that the target story is actually present; a collection preview is insufficient.' })));
   }
-  return { candidates: dedupe(candidates), scope: `Google Books: first 40 results for each of ${variants.queries.length} title/author variants in ${lang}`, incomplete };
+  let scope = `Google Books: first 40 results for each of ${variants.queries.length} title/author variants in ${lang}`;
+  if (w.form !== 'novel') {
+    const inside = await googleCollections(w, lang, http);
+    candidates.push(...inside); scope += '; collections and anthologies that mention the story title and the author';
+  }
+  return { candidates: dedupe(candidates), scope, incomplete };
+}
+
+// A short story has no volume of its own: look for the author's collections, then for anthologies that name both.
+const mentions = (text, phrase) => ` ${normalize(text)} `.includes(` ${normalize(phrase)} `);
+async function googleCollections(w, lang, http) {
+  const { queries } = queryVariants(w, lang), first = queries[0], found = [];
+  if (!first) return found;
+  const title = first.title.replaceAll('"', ''), author = first.authors[0].replaceAll('"', '');
+  for (const [q, own] of [[`"${title}" inauthor:"${author}"`, true], [`"${title}" "${author}"`, false]]) {
+    const url = new URL('https://www.googleapis.com/books/v1/volumes');
+    url.search = new URLSearchParams({ q, langRestrict: lang, printType: 'books', maxResults: '20', projection: 'full' }).toString();
+    const r = await http.get(url.href), body = json(r);
+    if (body.error || !Number.isFinite(body.totalItems)) throw new Error('Google Books API error or schema changed');
+    for (const b of body.items || []) {
+      const v = b.volumeInfo || {}, text = `${b.searchInfo?.textSnippet || ''} ${v.description || ''}`.replace(/<[^>]+>/g, ' ');
+      if (!/^[\w-]+$/.test(b.id) || v.language !== lang || !['ALL_PAGES', 'PARTIAL'].includes(b.accessInfo?.viewability) || matchesTitle(w, lang, v.title)) continue;
+      const byAuthor = allAuthors(w, v.authors || [], lang);
+      if (!mentions(text, title) || (own ? !byAuthor : !byAuthor && !mentions(text, author.split(' ').at(-1)))) continue;
+      found.push(baseCandidate(w, lang, r, { title: w.titles[lang] || title, site: 'Google Books', url: `https://books.google.com/books?id=${b.id}`,
+        proposed_kind: 'fragment', proposed_tier: 'frag', country: b.accessInfo.country || 'unknown', viewability: b.accessInfo.viewability,
+        pub: `${v.title || ''}; ${v.publisher || ''} ${v.publishedDate || ''}`.trim(), match: { title: 'in contents', author: byAuthor ? 'confirmed' : 'unconfirmed' },
+        notes: `Collection lead: "${v.title}" mentions the story. Open the preview and find the story's own pages; a visible table of contents is not enough.` }));
+    }
+  }
+  return dedupe(found).slice(0, 6);
+}
+
+// Worlds Without End lists award winners, including short fiction. Its pages hold publisher excerpts and
+// "Read the full story for free at …" links, so it finds copies whose own sites have no search.
+const WWE = 'https://www.worldswithoutend.com/';
+const clean = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+async function worldswithoutend(w, lang, http) {
+  const titles = titlesFor(w, lang), candidates = [], pages = new Map();
+  for (const title of titles.slice(0, 4)) {
+    const url = new URL('searchwwe.asp', WWE); url.searchParams.set('st', title);
+    const r = await http.get(url.href), dom = new JSDOM(r.body), d = dom.window.document;
+    try {
+      if (!/Search Results/i.test(d.body.textContent)) throw new Error('Unrecognized Worlds Without End search layout');
+      for (const p of d.querySelectorAll('p.searchtitle')) {
+        const link = p.querySelector('a[href*="novel.asp"]'), id = link?.getAttribute('href').match(/id=(\d+)/i)?.[1];
+        let author = p.nextElementSibling;
+        if (!author?.matches('p.searchauthor')) author = p.parentElement.querySelector('p.searchauthor');
+        const names = [...(author?.querySelectorAll('a') || [])].map(clean);
+        if (id && matchesTitle(w, lang, clean(link)) && allAuthors(w, names.length ? names : clean(author).split(/\s*(?:,|;|&|\band\b)\s*/), lang)) pages.set(id, clean(link));
+      }
+    } finally { dom.window.close(); }
+  }
+  for (const [id, title] of [...pages].slice(0, 4)) {
+    const page = `${WWE}novel.asp?ID=${id}`, r = await http.get(page);
+    const start = r.body.indexOf('<!-- EXCERPT -->'), end = r.body.indexOf('<!-- REVIEWS -->', start);
+    if (start < 0 || end < 0) throw new Error(`Unrecognized Worlds Without End book page ${id}`);
+    const synopsis = Math.max(0, r.body.indexOf('<!-- SYNOPSIS -->')); // the menus above it link to other books
+    const dom = new JSDOM(r.body.slice(synopsis, start)), excerpt = new JSDOM(r.body.slice(start, end));
+    try {
+      const words = clean(excerpt.window.document.body).split(' ').length;
+      if (words >= 120) candidates.push(baseCandidate(w, lang, r, { title, site: 'Worlds Without End', url: page, proposed_kind: 'fragment', only_kind: 'fragment', proposed_tier: 'frag',
+        notes: `Excerpt of about ${words} words on the page. Check that it is the story's own text and see the copyright line under it.` }));
+      for (const a of dom.window.document.querySelectorAll('p a[href^="http"]')) {
+        const sentence = clean(a.closest('p'));
+        if (!/\b(?:read|listen)\b.*\bfree\b/i.test(sentence) || hostKey(a.href) === hostKey(WWE)) continue;
+        const audio = /\blisten\b/i.test(sentence) && !/\bread\b/i.test(sentence), kind = audio ? 'audio' : 'full', url = cleanUrl(a.href);
+        candidates.push(baseCandidate(w, lang, r, { title, site: hostKey(url), url, proposed_kind: kind, only_kind: kind, proposed_tier: 'external',
+          notes: `Worlds Without End says: "${sentence.slice(0, 160)}". Open the address. If the page is gone, look for a saved copy at https://web.archive.org/web/2012/${url}` }));
+      }
+    } finally { dom.window.close(); excerpt.window.close(); }
+  }
+  return { candidates: dedupe(candidates), scope: `Worlds Without End: title search and ${Math.min(pages.size, 4)} matching book pages (excerpt and free-copy links)`, incomplete: titles.length > 4 };
 }
 
 const MAGAZINES = {
@@ -83,7 +157,6 @@ const MAGAZINES = {
   pseudopod: ['PseudoPod', 'https://pseudopod.org/']
 };
 const episodeTitle = s => s.replace(/^\s*(?:Escape\s*Pod|PodCastle|PseudoPod|EP|PC|PP)\s*(?:Flash\s*on\s*the\s*Borderlands\s*)?\d+[\w.]*\s*[:–—-]\s*/i, '').trim();
-const hostKey = url => new URL(url).hostname.replace(/^www\./, '');
 async function magazine(provider, w, lang, http) {
   const [site, origin] = MAGAZINES[provider], titles = titlesFor(w, lang), links = [];
   for (const title of titles.slice(0, 8)) {
@@ -118,9 +191,18 @@ async function magazine(provider, w, lang, http) {
   return { candidates, scope: `${site}: first search page and up to 10 exact-title pages`, incomplete: titles.length > 8 || links.length > 10 };
 }
 
+async function archive(w, lang, http) {
+  const { items, scope, incomplete } = await archiveItems(w, lang, http);
+  return { scope, incomplete, candidates: items.map(x => baseCandidate(w, lang, x.response, { site: 'Internet Archive', url: `https://archive.org/details/${x.id}`,
+    proposed_kind: 'full', only_kind: 'full', proposed_tier: 'external', match: { title: 'container', author: 'unconfirmed' },
+    notes: `${x.access === 'open' ? 'Open item' : 'Free loan with an account'}, "${x.title}": ${x.why}. Open the reader, search inside for the title and note the first and last page. For an open scan read the last lines too. Quote any copyright notice in the evidence.` })) };
+}
+
 export const PROVIDERS = {
+  archive: { kinds: ['full'], languages: ['en'], search: archive },
   gutenberg: { kinds: ['full'], languages: ['en', 'pl', 'ru', 'es'], search: gutenberg },
   librivox: { kinds: ['audio'], languages: ['en', 'pl', 'ru', 'es'], search: librivox },
+  worldswithoutend: { kinds: ['full', 'audio', 'fragment'], languages: ['en'], search: worldswithoutend },
   google: { kinds: ['fragment'], languages: ['en', 'pl', 'ru', 'es'], search: google },
   ...Object.fromEntries(Object.keys(MAGAZINES).map(id => [id, { kinds: ['full', 'audio'], languages: ['en'], search: (w, l, h) => magazine(id, w, l, h) }]))
 };

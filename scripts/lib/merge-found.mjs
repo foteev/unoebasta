@@ -1,7 +1,7 @@
 import { cleanUrl, sourceUrlKey, validateFound } from './csv.mjs';
 import { readTable, replaceReadEntry } from './catalog.mjs';
-import { assertSourceScope } from './source-reviews.mjs';
-import { catalogLinkOrder, catalogUsable } from '../../src/components/catalog.mjs';
+import { assertSourceScope, sourceReview } from './source-reviews.mjs';
+import { catalogFromArchive, catalogLinkOrder, catalogUsable } from '../../src/components/catalog.mjs';
 
 const RANK = ['Clarkesworld', 'Lightspeed', 'Uncanny', 'Apex', 'Asimov', 'Analog', 'Strange Horizons', 'Reactor', 'GigaNotoSaurus', 'Escape Pod', 'WIRED', 'Baen'];
 const rank = s => { const i = RANK.findIndex(r => s.includes(r)); return i < 0 ? RANK.length : i; };
@@ -38,7 +38,7 @@ export function mergeFound(source, originalData, rows, { archive = false, now = 
     const hadFull = entry.links.some(l => l.kind === 'full' && catalogUsable(l)); // a closed copy does not set the work's tier
     const selected = [];
     const candidates = ok.filter(r => ['full', 'audio'].includes(r.kind))
-      .sort((a, b) => (+a.grade || 1) - (+b.grade || 1) || (a.tier === 'external') - (b.tier === 'external') || rank(a.site) - rank(b.site));
+      .sort((a, b) => (+a.grade || 1) - (+b.grade || 1) || catalogFromArchive(a) - catalogFromArchive(b) || (a.tier === 'external') - (b.tier === 'external') || rank(a.site) - rank(b.site));
     for (const rs of groups(candidates, r => `${r.lang}|${r.kind}|${siteName(r.site)}`).values()) {
       // Keep every reviewed site, with multipart validation scoped to that site/language/kind.
       const site = rs[0].site;
@@ -57,6 +57,8 @@ export function mergeFound(source, originalData, rows, { archive = false, now = 
       for (const r of chosen) {
         if (entry.links.some(l => key(l) === key(r))) continue;
         const link = { kind: r.kind, url: cleanUrl(r.url), site: siteName(r.site) };
+        const review = sourceReview(r);
+        if (review?.access && review.access !== 'open') link.access = review.access;
         if (r.tier === 'external') Object.assign(link, { tier: 'external', rights: 'unknown', verification: r.kind === 'full' ? 'page' : 'metadata', evidence: r.evidence, checked_at: r.checked_at });
         if (read[qid]) link.added = now;
         if (r.archive === 'yes') link.archive = true;

@@ -3,6 +3,7 @@
 import { CATALOG_ACCESS, catalogLinkOrder, catalogUsable } from '../../src/components/catalog.mjs';
 import { readTable, replaceReadEntry } from './catalog.mjs';
 import { sourceUrlKey } from './csv.mjs';
+import { sourceReview, SOURCE_REVIEWS } from './source-reviews.mjs';
 
 const hostOf = url => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } };
 const onHost = (url, host) => { const h = hostOf(url); return h === host || h.endsWith('.' + host); };
@@ -69,10 +70,20 @@ export function accessProbe(url) {
   return null;
 }
 
+// A person opened this copy, so an address rule must not overrule them. A review with `access` decides the level;
+// a confirmed review without it leaves the stored level alone and puts the link on the hand-check list.
+export function reviewedAccess(row, reviews = SOURCE_REVIEWS) {
+  const review = sourceReview({ qid: row.q, lang: row.lang, url: row.url }, reviews);
+  if (!review || (review.allowed_kinds && !review.allowed_kinds.includes(row.kind))) return null;
+  const day = String(review.checked_at || '').slice(0, 10);
+  if (review.access) return { observed: { access: review.access, why: `reader check ${day}` } };
+  return review.status === 'scope_confirmed' ? { observed: null, error: `a reader confirmed this copy on ${day}; open it again and set "access" in data/source-reviews.json` } : null;
+}
+
 const sameLink = (l, r) => l.kind === r.kind && (l.lang || 'en') === r.lang && (+l.part || 0) === (+r.part || 0) && sourceUrlKey(l.url) === sourceUrlKey(r.url);
 
 // One row per text and recording in READ. `observed` is null when nothing could tell; `error` says why.
-export async function checkAccess(read, http, { qids = null } = {}) {
+export async function checkAccess(read, http, { qids = null, reviews = SOURCE_REVIEWS } = {}) {
   const rows = [];
   for (const [q, entry] of Object.entries(read)) {
     if (qids && !qids.includes(q)) continue;
@@ -83,9 +94,9 @@ export async function checkAccess(read, http, { qids = null } = {}) {
   }
   await Promise.all(rows.map(async row => {
     const { probe } = row;
-    if (!probe) return Object.assign(row, { source: '', observed: null });
+    if (!probe) return Object.assign(row, { source: '', observed: null }, reviewedAccess(row, reviews));
     row.source = probe.source;
-    if (probe.result) { row.observed = probe.result; return; }
+    if (probe.result) { Object.assign(row, reviewedAccess(row, reviews) || { observed: probe.result }); return; }
     try {
       row.observed = probe.parse((await http.get(probe.fetch)).body);
       if (!row.observed) row.error = 'the page did not say';

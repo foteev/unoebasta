@@ -8,10 +8,14 @@ export const LANGUAGES = ['en', 'pl', 'ru', 'es'];
 export const KINDS = ['full', 'audio', 'fragment'];
 export const LEAD_STATUSES = ['open', 'needs_title', 'candidate', 'searched', 'inconclusive', 'blocked', 'confirmed', 'rejected', 'deferred'];
 export const CHECK_STATUSES = ['candidates', 'not_found', 'already_known', 'inconclusive', 'blocked', 'error', 'configuration_required'];
+// No free text, excerpt or recording in any language: these works come first.
+export const withoutLink = w => !LANGUAGES.some(l => KINDS.some(k => w.availability?.[l]?.[k]));
 export const pausedLead = (lead, now) => lead.status === 'deferred' && (!lead.recheck_after || Date.parse(lead.recheck_after) > Date.parse(now));
 const DAY = 86400000;
 const bundledSources = () => JSON.parse(readFileSync(new URL('../../data/research/sources.json', import.meta.url), 'utf8')).sources;
 export const emptyResearch = () => ({ version: 1, aliases: { version: 1, titles: [], authors: [] }, sources: bundledSources(), leads: [], checks: [] });
+// How long a negative answer stays valid. A closed magazine archive does not change in a week; sources.json sets its interval.
+export const recheckDays = (r, source) => r.sources.find(s => s.id === source)?.recheck_days || 7;
 export const missingKinds = (w, lang, kind = 'all') => (kind === 'all' ? KINDS : [kind]).filter(k => !w.availability[lang]?.[k] && !(k === 'fragment' && w.availability[lang]?.full));
 const timestamp = s => typeof s === 'string' && /Z$/.test(s) && Number.isFinite(Date.parse(s));
 const qid = q => /^[QTA][1-9]\d*$/.test(q);
@@ -42,6 +46,7 @@ export function validateResearch(r) {
   const ids = new Set();
   for (const s of r.sources) {
     if (!s.id || ids.has(s.id) || !['auto', 'manual'].includes(s.mode) || !s.next_action || !s.languages?.length || s.languages.some(l => !LANGUAGES.includes(l)) || !s.kinds?.length || s.kinds.some(k => ![...KINDS, 'title', 'any'].includes(k))) throw new Error('Invalid research source');
+    if (s.recheck_days !== undefined && (!Number.isInteger(s.recheck_days) || s.recheck_days < 1)) throw new Error('Invalid research source');
     if (s.url) publicUrl(s.url); ids.add(s.id);
   }
   for (const type of ['titles', 'authors']) for (const a of r.aliases[type]) {
@@ -127,17 +132,26 @@ export function updateLead(r, id, { status, next_action, recheck_after, evidence
   lead.updated_at = now; validateResearch(r); return lead;
 }
 export function searchQuery(w, lang, provider, kind, locator) {
-  return { version: 2, provider, kind, lang, titles: titlesFor(w, lang), authors: authorsFor(w, lang), ...(locator ? { locator } : {}) };
+  return { version: 2, provider, kind, lang, titles: titlesFor(w, lang), authors: authorsFor(w, lang),
+    ...(provider === 'google' && w.form !== 'novel' ? { collections: true } : {}), ...(locator ? { locator } : {}) };
 }
 export const checkKey = (w, lang, provider, kind, locator) => hash(JSON.stringify([w.qid, searchQuery(w, lang, provider, kind, locator)]));
-export function freshCheck(r, key, now, maxAge = 7 * DAY) {
+export function freshCheck(r, key, now, age) {
   const latest = r.checks.filter(c => c.check_key === key).reverse().sort((a, b) => Date.parse(b.checked_at) - Date.parse(a.checked_at))[0];
+  const maxAge = age ?? (latest?.status === 'inconclusive' ? 7 : recheckDays(r, latest?.provider)) * DAY;
   return latest && !['error', 'blocked', 'configuration_required'].includes(latest.status) && Date.parse(now) - Date.parse(latest.checked_at) < maxAge ? latest : undefined;
 }
+const checkRecord = check => ({ ...check, id: check.id || 'check-' + hash(JSON.stringify([check.check_key, check.checked_at, check.status, check.scope])).slice(0, 24) });
 export function recordCheck(r, check) {
-  const record = { ...check, id: check.id || 'check-' + hash(JSON.stringify([check.check_key, check.checked_at, check.status, check.scope])).slice(0, 24) };
+  const record = checkRecord(check);
   if (!r.checks.some(c => c.id === record.id)) r.checks.push(record);
   validateResearch(r); return record;
+}
+// Many checks at once: the registry is validated one time, so restoring a long history takes seconds, not minutes.
+export function recordChecks(r, checks) {
+  const known = new Set(r.checks.map(c => c.id));
+  for (const record of checks.map(checkRecord)) if (!known.has(record.id)) { known.add(record.id); r.checks.push(record); }
+  validateResearch(r);
 }
 export function searchLead(r, w, lang, provider, kind, now) {
   const key = checkKey(w, lang, provider, kind);
@@ -146,19 +160,20 @@ export function searchLead(r, w, lang, provider, kind, now) {
     ...(url ? { target: { url } } : {}),
     hint: `Search ${titlesFor(w, lang).join(' / ')} in ${provider}`, origin: 'Catalog coverage gap; exact title and author query' }, now);
 }
-export function applyCheckToLead(lead, check) {
+export function applyCheckToLead(lead, check, days = 7) {
   // A user may close or defer a task; preserve that decision and all annotations.
   if (['confirmed', 'rejected'].includes(lead.status) || pausedLead(lead, check.checked_at)) return;
   lead.status = ({ candidates: 'candidate', not_found: 'searched', already_known: 'searched', inconclusive: 'inconclusive', blocked: 'blocked', error: 'blocked', configuration_required: 'blocked' })[check.status];
   lead.last_checked = check.checked_at; lead.updated_at = check.checked_at;
-  lead.recheck_after = ['not_found', 'already_known', 'inconclusive'].includes(check.status) ? new Date(Date.parse(check.checked_at) + 7 * DAY).toISOString() : '';
+  lead.recheck_after = ['not_found', 'already_known', 'inconclusive'].includes(check.status) ? new Date(Date.parse(check.checked_at) + (check.status === 'inconclusive' ? 7 : days) * DAY).toISOString() : '';
 }
 export function mergeResearch(base, incoming = {}) {
   for (const source of incoming.sources || []) if (!base.sources.some(s => s.id === source.id)) base.sources.push(source);
   for (const type of ['titles', 'authors']) for (const alias of incoming.aliases?.[type] || []) addAlias(base, type, alias);
+  const leads = new Map(base.leads.map(l => [l.id, l]));
   for (const lead of incoming.leads || []) {
-    const old = base.leads.find(l => l.id === lead.id);
-    if (!old) { base.leads.push(structuredClone(lead)); continue; }
+    const old = leads.get(lead.id);
+    if (!old) { const added = structuredClone(lead); leads.set(added.id, added); base.leads.push(added); continue; }
     if (JSON.stringify([old.qid, old.lang, old.kind, old.source, old.target]) !== JSON.stringify([lead.qid, lead.lang, lead.kind, lead.source, lead.target])) throw new Error(`Conflicting lead identity ${lead.id}`);
     for (const field of ['notes', 'decisions']) {
       const values = [...(old[field] || []), ...(lead[field] || [])];
@@ -172,8 +187,7 @@ export function mergeResearch(base, incoming = {}) {
     }
     old.updated_at = [old.updated_at, lead.updated_at].sort().at(-1);
   }
-  for (const check of incoming.checks || []) recordCheck(base, check);
-  validateResearch(base); return base;
+  recordChecks(base, incoming.checks || []); return base;
 }
 export function recordReview(r, state, candidate, now) {
   for (const id of candidate.lead_ids || []) {
@@ -201,7 +215,7 @@ export function titleLead(r, w, lang, now) {
     hint: `Find the published ${lang} title of ${w.title}; the catalog has no target-language title.`, origin: 'data/awards.json and research aliases',
     next_action: 'Identify the translation title, translator or edition from a bibliography or publisher; add a sourced title alias. Unknown title does not mean no translation exists.' }, now);
 }
-export function buildPlan(catalog, r, { langs = LANGUAGES, kind = 'all', providers, limit = 50, now = new Date().toISOString(), maxAge = 7 * DAY, refresh = false } = {}) {
+export function buildPlan(catalog, r, { langs = LANGUAGES, kind = 'all', providers, limit = 50, now = new Date().toISOString(), maxAge, refresh = false } = {}) {
   const lists = langs.map(lang => catalog.works.filter(w => missingKinds(w, lang, kind).length)
     .sort((a, b) => Number(r.leads.some(l => l.qid === b.qid && l.lang === lang && l.type === 'investigate' && !['confirmed', 'rejected'].includes(l.status))) - Number(r.leads.some(l => l.qid === a.qid && l.lang === lang && l.type === 'investigate' && !['confirmed', 'rejected'].includes(l.status)))
       || (lang === 'en' ? 0 : Number(!titlesFor(a, lang).length) - Number(!titlesFor(b, lang).length))
@@ -258,8 +272,10 @@ export function seedResearch(catalog, r, now = new Date().toISOString()) {
 export function importState(r, state, catalog, reference = 'search state') {
   const before = { leads: r.leads.length, checks: r.checks.length };
   mergeResearch(r, state.research);
+  const scoped = old => old.check_key && old.query && old.kind;
+  recordChecks(r, Object.values(state.checks || {}).filter(scoped));
   for (const old of Object.values(state.checks || {})) {
-    if (old.check_key && old.query && old.kind) { recordCheck(r, old); continue; }
+    if (scoped(old)) continue;
     const w = catalog.works.find(w => w.qid === old.qid); if (!w) continue;
     for (const kind of (old.goals || []).filter(k => KINDS.includes(k))) {
       const query = { version: 1, provider: old.provider, kind, lang: old.lang, titles: [w.titles[old.lang]].filter(Boolean), authors: w.authors.map(a => [a]) };

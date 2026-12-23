@@ -16,11 +16,25 @@ This is a model- and tool-independent task. Use the reader's chosen agent and av
 
 Refresh main and coverage before searching and again before submitting. Supplied snapshots may be stale. Coverage identifies gaps; existing URLs identify duplicates. A missing translated title or a failed provider query does not prove absence.
 
+Links are listed best first: open before loan, and archive copies (archive.org, Wayback) after every other source of the same access level. Archive copies are always accepted. Look for a better source first, and submit the archive copy as well.
+
 ## Excluded source: WIRED
 
 Treat all `wired.com` URLs and its subdomains as paywalled for unoebasta search and coverage. Do not submit, import, or count WIRED links as accessible full texts, excerpts, or audio, even if an individual browser or search index can display the content. Search for an independent source instead. A WIRED link may be recorded in notes only as an excluded paywalled lead; do not present it as available reading or listening.
 
 ## Search and verify each work
+
+Take one work at a time and finish it. In this order:
+
+- **Plain web search**, at least two: title + author + "read an excerpt"; title + author + "read online". Open every promising result.
+- **Publisher and excerpt pages:** the publisher, Worlds Without End, CrimeReads, Bookreporter, BingeBooks, Reactor, Baen chapter pages, CBC Books, Barnes & Noble, the Everand book page.
+- **The author's own site.** If a page is gone, open the same address in the Wayback Machine.
+- **What contains the work.** Most short fiction has no page of its own. ISFDB (mirror for scripts: `https://isfdb.stoecker.eu/cgi-bin/title.cgi?ID`) and FantLab list the anthologies, collections and magazine issues that printed it. Look for each of those: a publisher's sample, a section of the Russian book on Flibusta, an open scan or a loan on archive.org.
+- **Audio:** YouTube, podcasts, the magazine's own episodes, akniga, knigavuhe.
+
+A work is "not found" only after all of these. Otherwise write "not searched yet" and name what is missing.
+
+For every work:
 
 1. Match the QID, all authors, original title, form and year. Distinguish a story from a later novel with the same title (for example Blood Music).
 2. Resolve published translation titles using FantLab, ISFDB, publishers or bibliographic catalogues. Record translator and edition clues. Never invent a translated title. Inspect anthology contents when a story lacks its own page.
@@ -29,7 +43,10 @@ Treat all `wired.com` URLs and its subdomains as paywalled for unoebasta search 
    - A store page, an HTTP 200 response, a book description and an audiobook's advertised total runtime are not access evidence. Open the guest reader or player and inspect actual narrative/media.
    - Check story scope inside a collection: its table of contents or blurb is insufficient. A sample can include one complete story and only the opening of the next. Verify the assigned story's start and ending before using `full`.
    - Record the exact read/sample control and direct section anchor when available (for example Legimi `#sample_section`), not only the shop's top-of-page URL. A free text sample does not imply free full audio.
-   - On the Internet Archive, open the item without signing in. An open item shows its pages or player. A lending-library item ("Borrow") needs a free account and a free copy. An item for print-disabled readers opens for nobody else. Prefer an open item. The catalog labels the other two and keeps their language on the search list (see [source access](search-pipeline.md#source-access)).
+   - On the Internet Archive, use "Search inside" with the story's title (`https://archive.org/details/ID?q="Title"`). Running heads show its first and last page. For an open scan, read the first and last lines and check that the next page starts another piece. For a loan, note the pages without borrowing the book, estimate the words and say so.
+   - A stamp or notice that forbids copying does not block the link: the catalog copies nothing, it only links. Quote the notice in the evidence, keep the tier `external` and the license empty.
+   - On the Internet Archive, open the item without signing in. An open item shows its pages or player. A lending-library item ("Borrow") needs a free account and a free copy. An item for print-disabled readers opens for nobody else. Prefer an open item. A loan counts as a free source. An item for print-disabled readers does not: keep it in the note (see [source access](search-pipeline.md#source-access)).
+   - A free loan from a participating public library also counts. Verify the licensed edition and the exact work in its contents. Record the library card requirement and the limits of the guest check. Use an explicit `borrow` entry in `data/source-reviews.json` and name the card requirement in the source label.
    - Refresh `data/source-reviews.json`. Unavailable readers, removed editions and failed players remain leads; do not resubmit them as available coverage. New evidence must be reviewed by a maintainer before changing an exclusion.
 5. For audio, record narrator/channel, duration, standalone story versus collection, access restrictions and what was inspected. Start guest playback and record whether the timer advances and whether the loaded media matches the claimed story. A surviving landing page with a broken media URL is not playable audio. A short sample, interview, promotion or paid full-book listing must not be submitted as free full audio. Metadata and runtime do not prove end-to-end completeness. State when you checked only metadata or sampled playback; never claim a full listen you did not perform. Keep uncertain scope in notes.
 6. Record permission separately from access: `t1` needs evidenced CC/worldwide public domain; `t2` needs rights-holder provenance; `t2us` needs US public-domain evidence. Reviewed external full/audio links with unverified permission use `external`, empty license, and explicit review limits. Fragments use `frag`; this describes access scope, not permission. Record any permission uncertainty in evidence and leave the license empty when unknown.
@@ -73,7 +90,7 @@ qid,title,form,lang,kind,site,url,tier,license,words,pub,part,archive,evidence,c
 
 Quote CSV cells containing commas, quotes or newlines. Do not report URLs already present for the same work, language and format. Recheck all results against refreshed main before submission.
 
-Notes: group by QID and language; record sourced aliases, translator/edition references, queried titles/sources, outcome, uncertainty and a concrete next step. If nothing was found, return notes only; do not invent a findings row or claim completeness.
+Notes: group by QID and language, and **name every assigned work**, also those without a result. For each, record the exact searches and addresses you tried, what you saw, sourced titles and names, translator/edition references, uncertainty and a concrete next step. One general sentence for many works ("no free text found") is not a record: nobody can tell later what was searched. If nothing was found, return notes only; do not invent a findings row or claim completeness.
 
 ## Submit
 

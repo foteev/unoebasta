@@ -5,7 +5,8 @@ import { LANGS } from './catalog.mjs';
 import { PROVIDERS } from './providers.mjs';
 import { mergeResearch, importState, saveResearch, buildPlan, candidateFromLead } from './research.mjs';
 
-export const CONTINUE_PROVIDERS = ['clarkesworld', 'escapepod', 'podcastle', 'pseudopod', 'google'];
+// Sources that look inside collections and list excerpts come first; the magazines' own archives come last.
+export const CONTINUE_PROVIDERS = ['worldswithoutend', 'google', 'clarkesworld', 'escapepod', 'podcastle', 'pseudopod', 'archive'];
 
 export async function continueSearch({ catalog, state, statePath, research = catalog.research, researchDir, http,
   langs = LANGS, kind = 'all', limit = 50, providers = CONTINUE_PROVIDERS, qids = [], forms = [], refresh = false,
