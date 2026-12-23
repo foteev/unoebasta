@@ -41,7 +41,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: .cache/search
           key: search-v1-${{ github.ref_name }}-${{ github.run_id }}
@@ -86,7 +86,7 @@ jobs:
           retention-days: 30
       - name: Preserve progress for the next run, including partial failures
         if: always() && hashFiles('.cache/search/state.json') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .cache/search
           key: search-v1-${{ github.ref_name }}-${{ github.run_id }}
