@@ -2,7 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WPM, catalogAudioDuration, catalogAward, catalogLinkOrder, catalogUsable, catalogCover, catalogExcerpts, catalogHasExcerpt, catalogLink, catalogPageCount, catalogSlip, catalogWorkHeading } from '../../src/components/catalog.mjs';
 
-export const SITE = 'https://foteev.github.io/unoebasta/';
+// The only place with the public address: the build puts it into the page too (SITE_URL).
+export const SITE = 'https://unoebasta.foteyev.pl/';
 const prefix = new URL(SITE).pathname;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const text = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);

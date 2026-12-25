@@ -9,14 +9,15 @@ function trackAnalytics(name, qid, referrer) {
   if (!analyticsReady || (!PAGE_PATH && !Object.hasOwn(ANALYTICS_SECTIONS, VIEW))) return;
   if (name && ((!PAGE_PATH && VIEW === 'shelf') || !ANALYTICS_EVENTS.has(name) || !/^Q[1-9]\d*$/.test(qid) || !Object.hasOwn(WORKS, qid))) return;
   const section = PAGE_PATH || ANALYTICS_SECTIONS[VIEW];
-  const payload = { website: ANALYTICS_ID, hostname: 'foteev.github.io', url: PAGE_PATH || '/unoebasta/' + section, title: PAGE_PATH ? document.title : 'unoebasta · ' + section };
+  const payload = { website: ANALYTICS_ID, hostname: SITE_URL.hostname, url: PAGE_PATH || SITE_URL.pathname + section, title: PAGE_PATH ? document.title : 'unoebasta · ' + section };
   if (name) { payload.name = name; payload.data = { qid }; }
   if (referrer) payload.referrer = referrer;
   analyticsReady.then(tracker => tracker?.track(payload)).catch(() => {});
 }
 
 function startAnalytics() {
-  if (location.origin !== 'https://foteev.github.io' || !(PAGE_PATH ? [PAGE_PATH, PAGE_PATH + 'index.html'].includes(location.pathname) : ['/unoebasta/', '/unoebasta/index.html'].includes(location.pathname))) return;
+  const page = PAGE_PATH || SITE_URL.pathname;
+  if (location.origin !== SITE_URL.origin || ![page, page + 'index.html'].includes(location.pathname)) return;
   if (PRIVATE_ENTRY || navigator.doNotTrack === '1') return;
   const script = document.createElement('script');
   script.src = 'https://cloud.umami.is/script.js';

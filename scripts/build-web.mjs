@@ -44,6 +44,7 @@ const markers = [
   ['__VOICE_COMPONENTS__', voice],
   ['__SYNC_COMPONENTS__', sync],
   ['__ANALYTICS_COMPONENTS__', analytics],
+  ['__SITE_URL__', SITE],
 ];
 const fragments = { components, i18n, storage, files, voice, sync, analytics };
 for (const [marker] of markers) {

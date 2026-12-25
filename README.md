@@ -7,7 +7,7 @@ _20 minute adventure_
 ![unoebasta mobile catalog view](docs/images/mobile-catalog.png)
 
 
-**Open it:** https://foteev.github.io/unoebasta/
+**Open it:** https://unoebasta.foteyev.pl/
 
 ## Principles
 

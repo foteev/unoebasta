@@ -141,7 +141,7 @@ async function checkMoveLink() {
     try { history.replaceState(history.state, '', pageUrl()); } catch (e) { }
     const key = h.slice(6);
     if (!/^[\w-]{43}$/.test(key)) return toast(t('mv_bad'));
-    if (!syncAvailable()) return toast(t('sy_here_no', { u: 'foteev.github.io/unoebasta' }));
+    if (!syncAvailable()) return toast(t('sy_here_no', { u: SITE_URL.host }));
     if (READONLY) return toast(t('data_newer'));
     const st = syncState(); if (st && st.key === key) return syncNow();
     return openPairDialog(key);
@@ -249,7 +249,7 @@ function syncStatusText(mode) {
 }
 function syncUI(mode) { const el = document.getElementById('sy-status'); if (el) { el.textContent = syncStatusText(mode); el.dataset.mode = mode || 'ok'; } }
 function syncPanelHtml() {
-  if (!syncAvailable()) return `<p class="note">${esc(t('sy_here_no', { u: 'foteev.github.io/unoebasta' }))}</p>`;
+  if (!syncAvailable()) return `<p class="note">${esc(t('sy_here_no', { u: SITE_URL.host }))}</p>`;
   const st = syncState();
   if (!st) return `<p class="small">${esc(t('sy_what'))}</p><div class="row"><button class="btn btn-primary" id="sy-on">${esc(t('sy_on'))}</button></div>`;
   return `<p class="sync-st" id="sy-status" role="status">${esc(syncStatusText())}</p>

@@ -27,7 +27,7 @@ test('the homepage links directly to each generated award page and includes a st
   assert.match(home, /<title>Unoebasta · Award-Winning Sci-Fi and Fantasy to Read or Hear<\/title>/);
   for (const path of Object.values(routes.award)) {
     assert.ok(directory.includes(`href="./${path}"`), path);
-    assert.ok(read('dist/web/' + path + 'index.html').includes(`rel="canonical" href="https://foteev.github.io/unoebasta/${path}"`));
+    assert.ok(read('dist/web/' + path + 'index.html').includes(`rel="canonical" href="https://unoebasta.foteyev.pl/${path}"`));
   }
 });
 
@@ -52,7 +52,7 @@ test('the published work path and the prize codes appear in the static artifact'
   for (const award of Object.keys(registry.awards)) {
     const awardPath = routes.award[award];
     assert.match(read('dist/web/' + awardPath + 'index.html'), new RegExp('award=' + registry.awards[award].code));
-    assert.ok(read('dist/web/sitemap.xml').includes('/unoebasta/' + awardPath));
+    assert.ok(read('dist/web/sitemap.xml').includes('https://unoebasta.foteyev.pl/' + awardPath));
   }
   for (const path of Object.values(routes.author)) {
     assert.ok(read('dist/web/' + path + 'index.html').includes('<h1 id="author-name">'));
@@ -63,7 +63,7 @@ test('public author cards link to every work with JavaScript disabled', () => {
   const author = 'Q210059';
   const page = read('dist/web/' + routes.author[author] + 'index.html');
   assert.match(page, /<span data-public-author="Q210059">Neil Gaiman<\/span>/);
-  assert.ok(page.includes(`<link rel="canonical" href="https://foteev.github.io/unoebasta/${routes.author[author]}">`));
+  assert.ok(page.includes(`<link rel="canonical" href="https://unoebasta.foteyev.pl/${routes.author[author]}">`));
   const works = Object.entries(data.works).filter(([, w]) => w[3].includes(author)).map(([id]) => id);
   const linked = [...page.matchAll(/<a href="\.\.\/\.\.\/work\/[^\"]+" class="slip-open" data-work="([^\"]+)"/g)].map(match => match[1]);
   assert.deepEqual(linked.sort(), works.sort());

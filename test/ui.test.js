@@ -1127,7 +1127,7 @@ function selectFilter(group, values = []) {
   checks['multiselect: Escape closes the group and returns focus to its summary'] = !filterInput('home-lengths','15').closest('details').open && w.document.activeElement===filterInput('home-lengths','15').closest('details').querySelector('summary');
   // Use the production URL and intercept Umami. No analytics requests leave the test.
   const analytics = new JSDOM(html, {
-    url: 'https://foteev.github.io/unoebasta/?private_query=test',
+    url: 'https://unoebasta.foteyev.pl/?private_query=test',
     referrer: 'https://referrer.test/private-path?private_query=test',
     runScripts: 'dangerously',
     beforeParse(win) {
@@ -1161,7 +1161,7 @@ function selectFilter(group, values = []) {
     activate('#tab-library');
     activate('#tab-library');
     const cardLink = select('#view-library a[data-work="Q25349436"]');
-    checks['catalog links to the canonical work page'] = /^\/unoebasta\/work\/.+-Q25349436\/$/.test(cardLink?.pathname || '');
+    checks['catalog links to the canonical work page'] = /^\/work\/.+-Q25349436\/$/.test(cardLink?.pathname || '');
     activate('[data-catalog-scope="authors"]');
     const authors = () => [...analytics.document.querySelectorAll('#lib-body a.catalog-author-entry')];
     const authorCount = authors().length;
@@ -1179,7 +1179,7 @@ function selectFilter(group, values = []) {
     authorQuery.dispatchEvent(new analytics.Event('input', { bubbles: true }));
     await waitFor(() => authors().length === 1);
     checks['catalog can find an author by name and link to the public page'] = authors().length === 1 &&
-      authors()[0].pathname === '/unoebasta/author/neil-gaiman-Q210059/';
+      authors()[0].pathname === '/author/neil-gaiman-Q210059/';
     activate('[data-catalog-scope="books"]');
     checks['returning to books preserves catalog behavior'] = !analytics.location.search.includes('catalog=authors') &&
       select('[data-catalog-scope="books"]').getAttribute('aria-pressed') === 'true' && !!select('#view-library a[data-work="Q25349436"]');
@@ -1191,10 +1191,10 @@ function selectFilter(group, values = []) {
     analytics.eval("trackAnalytics('read_click', 'Q25349436')");
     await waitFor(() => hits.length >= 7);
     checks['analytics: screen changes and catalog actions each send one allowlisted event'] =
-      hits.map(x => x.name || x.url).join(',') === '/unoebasta/read,choose_for_me,/unoebasta/catalog,open_work,read_click,listen_click,/unoebasta/shelf';
+      hits.map(x => x.name || x.url).join(',') === '/read,choose_for_me,/catalog,open_work,read_click,listen_click,/shelf';
     checks['analytics: payloads include only virtual URLs, public work IDs and the referral origin'] =
       hits[0]?.referrer === 'https://referrer.test' && hits.slice(1).every(x => !('referrer' in x)) &&
-      hits.every(x => /^\/unoebasta\/(read|catalog|shelf)$/.test(x.url) &&
+      hits.every(x => /^\/(read|catalog|shelf)$/.test(x.url) &&
         (!x.name || (/^Q[1-9]\d*$/.test(x.data.qid) && Object.keys(x.data).length === 1))) &&
       !/private|#sync=|#move=/.test(JSON.stringify(hits));
     checks['analytics: a blocked tracker leaves the site usable'] = !select('#fatal') && !select('#view-shelf').hidden;
@@ -1204,7 +1204,7 @@ function selectFilter(group, values = []) {
 
   for (const hash of ['#sync=private-sync-token', '#move=private-move-token']) {
     const transfer = new JSDOM(html, {
-      url: 'https://foteev.github.io/unoebasta/' + hash, runScripts: 'dangerously',
+      url: 'https://unoebasta.foteyev.pl/' + hash, runScripts: 'dangerously',
       beforeParse(win) { win.scrollTo = () => {}; }
     }).window;
     try {
@@ -1219,7 +1219,7 @@ function selectFilter(group, values = []) {
   const publicHtml = fs.readFileSync(path.join(publicDir, route, 'index.html'), 'utf8');
   const runtime = fs.readFileSync(path.join(publicDir, 'catalog-app.js'), 'utf8');
   const publicCard = new JSDOM(publicHtml.replace(/<script defer src="\.\.\/\.\.\/catalog-app\.js(?:\?v=[^"]+)?"><\/script>/, () => '<script>' + runtime + '</script>'), {
-    url: 'https://foteev.github.io/unoebasta/' + route + '?private=test', runScripts: 'dangerously',
+    url: 'https://unoebasta.foteyev.pl/' + route + '?private=test', runScripts: 'dangerously',
     beforeParse(win) {
       win.scrollTo = () => {};
       win.localStorage.setItem('fantastic-prefs', JSON.stringify({ lang: 'en' }));
@@ -1246,13 +1246,13 @@ function selectFilter(group, values = []) {
     find('script[src="https://cloud.umami.is/script.js"]')?.dispatchEvent(new publicCard.Event('load'));
     await waitFor(() => hits.length >= 2);
     checks['public card analytics uses its canonical path and one public open event'] =
-      hits.length === 2 && hits.every(h => h.url === '/unoebasta/' + route) &&
+      hits.length === 2 && hits.every(h => h.url === '/' + route) &&
       hits[1].name === 'open_work' && hits[1].data.qid === 'Q130213759';
   } finally { publicCard.close(); }
   const authorRoute = 'author/neil-gaiman-Q210059/';
   const authorHtml = fs.readFileSync(path.join(publicDir, authorRoute, 'index.html'), 'utf8');
   const author = new JSDOM(authorHtml.replace(/<script defer src="\.\.\/\.\.\/catalog-app\.js(?:\?v=[^"]+)?"><\/script>/, () => '<script>' + runtime + '</script>'), {
-    url: 'https://foteev.github.io/unoebasta/' + authorRoute, runScripts: 'dangerously',
+    url: 'https://unoebasta.foteyev.pl/' + authorRoute, runScripts: 'dangerously',
     beforeParse(win) {
       win.scrollTo = () => {};
       win.localStorage.setItem('fantastic-prefs', JSON.stringify({ lang: 'en', filters: { v: 1, catalog: { statuses: ['starred'] } } }));
@@ -1327,7 +1327,7 @@ function selectFilter(group, values = []) {
     return resetOk && nestOk && !beforePush && afterPush && !afterPop && afterEx && eq;
   })()`);
   const deepLibrary = new JSDOM(html, {
-    url: 'https://foteev.github.io/unoebasta/?view=library', runScripts: 'dangerously',
+    url: 'https://unoebasta.foteyev.pl/?view=library', runScripts: 'dangerously',
     beforeParse(win) { win.scrollTo = () => {}; }
   }).window;
   try {

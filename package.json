@@ -4,7 +4,7 @@
   "private": true,
   "description": "A single web page with text and audio links for Hugo, Nebula and Locus winners. No app, no server, no accounts.",
   "license": "MIT",
-  "homepage": "https://foteev.github.io/unoebasta/",
+  "homepage": "https://unoebasta.foteyev.pl/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/foteev/unoebasta.git"

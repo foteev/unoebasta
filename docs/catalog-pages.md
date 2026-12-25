@@ -14,7 +14,7 @@ Each URL is independent of the displayed language. Work URLs prefix the title sl
 
 ## Browse works by author
 
-Open Catalog and select Books or Authors. The Authors tab lets you search by name and sort by name, most works in the catalog, or most nominations. Each result opens the author's public page. The [Authors tab](https://foteev.github.io/unoebasta/?view=library&catalog=authors) has a direct link.
+Open Catalog and select Books or Authors. The Authors tab lets you search by name and sort by name, most works in the catalog, or most nominations. Each result opens the author's public page. The [Authors tab](https://unoebasta.foteyev.pl/?view=library&catalog=authors) has a direct link.
 
 Author pages show the same work cards as the Catalog. Search the author's works or filter by award, source language, format, reading time, and status. Sort by title, latest award, or earliest award. The controls apply to this author page. Stars and finished marks use the shared browser shelf.
 
@@ -31,7 +31,7 @@ Run `node scripts/refresh-author-nominations.mjs` after you add authors or updat
 1. Run `npm run build` and `npm test`. Use the generated files under `dist/web` to check each new or substantially updated public page.
 2. Check the page title, canonical URL and sitemap entry. Follow a regular HTML link to the page with JavaScript disabled. The homepage includes a static summary block (`#catalog-summary`), app view links, and direct HTML links (`#award-directory`) to the award pages. The award pages link to the works. Work pages link to their authors. Author cards link back to their works.
 3. Check the initial HTML for the facts a reader needs. On work pages, check the award, category and year, plus publication details and page count when available. Label word counts and reading times as estimates. Distinguish full text, parts, excerpts and audio by source and language. Include a recorded duration when the catalog has one. Keep provenance and verification details accurate. Omit unknown values.
-4. After deployment, open the live URL and check its HTTP status, canonical, internal links and visible content. With Search Console access, confirm that Google can read the [sitemap](https://foteev.github.io/unoebasta/sitemap.xml). Use URL Inspection for an important new page or a representative sample from a batch. Check the last crawl, rendered content and Google-selected canonical when available. Request indexing once for priority pages after a substantial change. Track index status, impressions and clicks over time. Record when Search Console access is unavailable.
+4. After deployment, open the live URL and check its HTTP status, canonical, internal links and visible content. With Search Console access, confirm that Google can read the [sitemap](https://unoebasta.foteyev.pl/sitemap.xml). Use URL Inspection for an important new page or a representative sample from a batch. Check the last crawl, rendered content and Google-selected canonical when available. Request indexing once for priority pages after a substantial change. Track index status, impressions and clicks over time. Record when Search Console access is unavailable.
 
 The build generates public HTML in [`scripts/lib/public-pages.mjs`](../scripts/lib/public-pages.mjs). The browser uses the same catalog data. Google can render JavaScript and also evaluate the page content. The initial HTML gives readers and crawlers the important details on the first request. [Google’s JavaScript guidance](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics) · [Google’s recrawl guidance](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)
 
@@ -41,10 +41,10 @@ The build generates public HTML in [`scripts/lib/public-pages.mjs`](../scripts/l
 
 | Award | Search code | Page |
 |---|---|---|
-| Hugo | `HUG` | [Hugo](https://foteev.github.io/unoebasta/award/hugo-HUG/) |
-| Nebula | `NEB` | [Nebula](https://foteev.github.io/unoebasta/award/nebula-NEB/) |
-| Locus | `LOC` | [Locus](https://foteev.github.io/unoebasta/award/locus-LOC/) |
-| World Fantasy Award | `WFA` | [World Fantasy Award](https://foteev.github.io/unoebasta/award/world-fantasy-WFA/) |
+| Hugo | `HUG` | [Hugo](https://unoebasta.foteyev.pl/award/hugo-HUG/) |
+| Nebula | `NEB` | [Nebula](https://unoebasta.foteyev.pl/award/nebula-NEB/) |
+| Locus | `LOC` | [Locus](https://unoebasta.foteyev.pl/award/locus-LOC/) |
+| World Fantasy Award | `WFA` | [World Fantasy Award](https://unoebasta.foteyev.pl/award/world-fantasy-WFA/) |
 
 World Fantasy Award covers Novel, Long Fiction (historically Novella), and Short Fiction from 1975 through 2026. The [World Fantasy Convention archive](https://worldfantasy.org/awards/winners/) covers historical results through 2023. The [SFADB yearly results](https://www.sfadb.com/World_Fantasy_Awards_Winners_By_Year) and [ISFDB award records](https://www.isfdb.org/cgi-bin/awardtype.cgi?44) supply newer years, corroborate shared wins, and distinguish standalone works from collections or later versions. In 1980, 1991, and 1993 both ISFDB and SFADB list shared wins where the Convention archive displays a single winner.
 
@@ -59,6 +59,6 @@ npm run search:continue -- --award HUG --limit 30
 npm run research -- plan --award WFA --lang pl --limit 20
 ```
 
-The same code selects an Awards filter in a public link. [Filter Awards to Locus](https://foteev.github.io/unoebasta/?view=awards&award=LOC)
+The same code selects an Awards filter in a public link. [Filter Awards to Locus](https://unoebasta.foteyev.pl/?view=awards&award=LOC)
 
 See the [discovery workflow](continue-search.md) and [research planner](research.md#plan-and-follow-up) for the rest of the search process.

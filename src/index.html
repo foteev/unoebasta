@@ -87,7 +87,9 @@ const PAGE_PATH = document.body.dataset.pagePath;
 const PAGE_WORK = document.body.dataset.pageWork;
 const PAGE_AUTHOR = document.querySelector('#public-author')?.dataset.authorId;
 const APP_HOME = PAGE_PATH ? '../../' : './';
-const PUBLIC_LINKS = !!PAGE_PATH || location.pathname.startsWith('/unoebasta/');
+const SITE_URL = new URL('__SITE_URL__');
+// Our own address, or a copy of the project on <name>.github.io/unoebasta/ (the browser tests use that path too).
+const PUBLIC_LINKS = !!PAGE_PATH || location.href.startsWith(SITE_URL.href) || location.pathname.startsWith('/unoebasta/');
 const PRIVATE_ENTRY = /^#(?:sync|move)=/.test(location.hash);
 function catalogRoute(type, id) {
   return PUBLIC_LINKS && DATA.routes[type]?.[id] ? APP_HOME + DATA.routes[type][id] : '';
