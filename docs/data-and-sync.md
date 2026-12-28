@@ -55,6 +55,8 @@ While the reader has not chosen languages, a work card whose sources span more t
 
 **Own files** are excluded from relay sync and transfer links. A place in one travels by a fingerprint of the text (`ff:<hash>`) and lands when the same file is on the other device.
 
+My shelf takes several files at once. An HTML file can name its work and source in its `<head>`: `<meta name="unoebasta-work" content="Q…">`, `<meta name="unoebasta-source" content="https://…">` and `<meta name="author" content="…">`. The reader then attaches it to that work and takes the page as it is, without looking for the article. Adding a text with the same work, source and title replaces the saved copy and keeps its id, place and notes.
+
 **The transfer link** (My shelf → Data on this device → Link for another device):
 - the pack is deflated (`CompressionStream('deflate-raw')`, `z…`) or plain (`j…`), base64url, after `#move=`; browsers never send that part to a server;
 - a QR code is drawn when the link fits 1,400 characters; a larger shelf gets a code with the essentials and the full link;

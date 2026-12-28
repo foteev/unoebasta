@@ -1678,7 +1678,7 @@ async function renderShelf() {
     <section class="panel" id="shelf-files"><h4>${esc(t('shelf_files'))}</h4>
       ${local.files.length ? local.files.map(f => fileRow(f)).join('') : `<p class="empty">${esc(t('empty_files'))}</p>`}
       <div class="field"><label for="shelf-file-note">${esc(t('file_note'))}</label><input id="shelf-file-note" type="text" maxlength="200" placeholder="${esc(t('file_note_ph'))}"></div>
-      <div class="row"><label class="btn btn-primary" for="shelf-file">${esc(t('choose_file'))}</label><input id="shelf-file" type="file" accept=".txt,.htm,.html,.xhtml,.epub,.fb2,.zip,.docx,.odt" data-note="shelf-file-note" hidden></div>
+      <div class="row"><label class="btn btn-primary" for="shelf-file">${esc(t('choose_file'))}</label><input id="shelf-file" type="file" multiple accept=".txt,.htm,.html,.xhtml,.epub,.fb2,.zip,.docx,.odt" data-note="shelf-file-note" hidden></div>
     </section>
     <section class="panel" id="shelf-links"><h4>${esc(t('shelf_links'))}</h4>
       ${local.links.length ? local.links.map(l => { const w = work(l.id); return `<div class="file-row"><div><strong>${esc(w ? titleOf(w) : l.id)}</strong>${l.note ? `<span class="snip">${esc(l.note)}</span>` : ''}<a class="small" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url)}</a></div>${workEntry(l.id, `btn btn-ghost btn-small`, `${esc(t('open'))}`)}</div>`; }).join('') : `<p class="empty">${esc(t('empty_links'))}</p>`}
@@ -2574,21 +2574,27 @@ $('#reader').addEventListener('click', async e => {
 
 __VOICE_COMPONENTS__
 
-async function saveFile({ title, byline, html, format, workId, size, sourceUrl, note, desc }) {
-  const rec = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title, byline, note: note || '', desc: (desc || '').slice(0, 2000), html, format, workId: workId || null, book: bookOf(workId), words: countWords(html), size: size || html.length, sourceUrl: sourceUrl || null, at: Date.now() };
+async function saveFile({ title, byline, html, format, workId, size, sourceUrl, note, desc, id }) {
+  const rec = { id: id || 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title, byline, note: note || '', desc: (desc || '').slice(0, 2000), html, format, workId: workId || null, book: bookOf(workId), words: countWords(html), size: size || html.length, sourceUrl: sourceUrl || null, at: Date.now() };
   await Store.put('files', rec);
-  local.files.push(rec);
+  const k = local.files.findIndex(f => f.id === rec.id); if (k >= 0) local.files[k] = rec; else local.files.push(rec);
   return rec;
 }
 async function importFile(input) {
-  const file = input.files && input.files[0]; if (!file) return;
-  try {
-    const parsed = await parseFile(file);
-    const noteEl = input.dataset.note && document.getElementById(input.dataset.note);
-    const note = noteEl ? noteEl.value.trim().slice(0, 200) : '';
-    const rec = await saveFile({ ...parsed, note, workId: input.dataset.wid || null, size: file.size });
-    toast(t('imported', { t: rec.note || rec.title }));
-  } catch (e) { toast(t('import_err', { e: e.message || e })); }
+  const chosen = [...(input.files || [])]; if (!chosen.length) return;
+  const noteEl = input.dataset.note && document.getElementById(input.dataset.note);
+  const typed = noteEl && chosen.length === 1 ? noteEl.value.trim().slice(0, 200) : ''; // one name cannot fit several files
+  const saved = [], failed = [];
+  for (const file of chosen) {
+    try {
+      const parsed = await parseFile(file), workId = input.dataset.wid || parsed.workId || null;
+      // The same text added again takes the place of the old copy, so its reading place and notes stay.
+      const old = parsed.sourceUrl && local.files.find(f => f.sourceUrl === parsed.sourceUrl && f.workId === workId && f.title === parsed.title);
+      saved.push(await saveFile({ ...parsed, id: old ? old.id : null, note: typed || (old ? old.note : ''), workId, size: file.size }));
+    } catch (e) { failed.push([file.name, e.message || e]); }
+  }
+  if (chosen.length === 1) toast(saved.length ? t('imported', { t: saved[0].note || saved[0].title }) : t('import_err', { e: failed[0][1] }));
+  else toast(t('imported_n', { n: saved.length }) + (failed.length ? ' ' + t('import_err_n', { n: failed.length, t: failed.slice(0, 3).map(f => f[0]).join(', ') + (failed.length > 3 ? '…' : '') }) : ''));
   input.value = '';
   if (input.dataset.wid) openWork(input.dataset.wid); else renderShelf();
   renderCatalog();

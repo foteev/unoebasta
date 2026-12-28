@@ -106,10 +106,21 @@ async function parseFile(file) {
   if (/\.(html?|xhtml)$/i.test(lower) || /<html|<body|<p[\s>]/i.test(text.slice(0, 4000))) {
     await ensureLibs(['readability', 'purify']);
     const doc = new DOMParser().parseFromString(text, 'text/html');
+    const marked = markedText(doc);
+    if (marked) return marked;
     const r = htmlFromDocument(doc, null);
     return { title: r.title || name, byline: r.byline, html: r.html, format: 'html', desc: r.desc };
   }
   return { title: name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' '), byline: '', html: textToHtml(text), format: 'txt' };
+}
+// A page that already holds only the text says so in its <head>, with the work it belongs to and where it came from:
+// <meta name="unoebasta-work" content="Q…"> and <meta name="unoebasta-source" content="https://…">.
+function markedText(doc) {
+  const mark = n => (doc.querySelector(`meta[name="${n}"]`)?.getAttribute('content') || '').trim();
+  const id = mark('unoebasta-work'), source = mark('unoebasta-source');
+  if (!id && !source) return null;
+  return { title: doc.title.trim(), byline: mark('author'), html: cleanHtml(doc.body.innerHTML, null), format: 'html', desc: '',
+    workId: work(id) ? id : null, sourceUrl: /^https?:\/\//i.test(source) ? source : null };
 }
 const fileTitle = name => name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ');
 async function parseZip(buf, name) {

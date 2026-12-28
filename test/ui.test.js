@@ -825,6 +825,19 @@ function selectFilter(group, values = []) {
   checks['files: TXT in windows-1251, windows-1250 and UTF-16 reads right'] = /Привет, это текст/.test(t1.html) && /ёлка/.test(t1.html) && /Zażółć gęślą jaźń/.test(t2.html) && /Текст UTF-16/.test(t3.html);
   const junk = await parse(Array.from({ length: 3000 }, (_, i) => (i * 37 + 11) % 256), 'mystery.bin');
   const oldDoc = await parse([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0], 'stary.doc');
+  // several files at once: a marked page goes to its own work, a second copy replaces the first, a bad file does not stop the rest
+  const hadFiles = (await w.eval("Store.all('files')")).map(f => f.id);
+  w.DOMPurify = { sanitize: h => h }; w.Readability = class { parse() { return null; } }; // the CDN libraries for web pages
+  const mark = (q, text) => `<!doctype html><html><head><meta charset="utf-8"><title>Story: a part – two</title><meta name="author" content="A. Writer"><meta name="unoebasta-work" content="${q}"><meta name="unoebasta-source" content="https://example.com/${q}"></head><body><p>${text}</p><hr><p>The end.</p></body></html>`;
+  const addMany = list => { w.__files = list; return w.eval(`(async () => { const input = { dataset: { note: 'shelf-file-note' }, files: window.__files.map(([n, b]) => new File([typeof b === 'string' ? b : new Uint8Array(b)], n)) }; await importFile(input); })()`); };
+  await addMany([['one.html', mark('Q25349436', 'First copy.')], ['two.txt', 'A plain text without a mark.'], ['old.doc', [0xD0, 0xCF, 0x11, 0xE0, 0, 0]], ['three.html', mark('Q999999999999', 'No such work.')]]);
+  const added = (await w.eval("Store.all('files')")).filter(f => !hadFiles.includes(f.id)), one = added.find(f => f.workId === 'Q25349436');
+  checks['files: many at once, each marked page joins its work and keeps its title, author and source'] = added.length === 3 && !!one && one.title === 'Story: a part – two' && one.byline === 'A. Writer' && one.sourceUrl === 'https://example.com/Q25349436' && /First copy/.test(one.html) && /<hr>/.test(one.html) && added.filter(f => f.workId).length === 1 && /3/.test($('#toast').textContent) && /old\.doc/.test($('#toast').textContent);
+  await addMany([['one.html', mark('Q25349436', 'Better copy.')]]);
+  const again = (await w.eval("Store.all('files')")).filter(f => !hadFiles.includes(f.id));
+  checks['files: the same text added again replaces the old copy in place'] = again.length === 3 && /Better copy/.test(again.find(f => f.id === one.id).html);
+  for (const f of again) await w.eval(`Store.del('files', ${JSON.stringify(f.id)})`);
+  await w.eval('loadLocal()'); delete w.DOMPurify; delete w.Readability;
   checks['files: a binary file or an old .doc gets a clear message, not a page of symbols'] = /не текст/.test(junk.error || '') && /\.doc/.test(oldDoc.error || '');
   // Without a saved language choice, all catalog languages are enabled.
   // Isolate the no-Polish-full-text scenario from the growing live catalog, restoring it below.
