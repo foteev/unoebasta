@@ -2804,11 +2804,16 @@ document.addEventListener('click', async e => {
   if (d.agentClose) return closeAgentTask();
   if (d.agentRecopy) { const ta = $('#agent-task-text'); try { await navigator.clipboard.writeText(ta.value); toast(t('agent_copied')); } catch { ta.focus(); ta.select(); } return; }
   if (d.lang) {
-    const edition = PUBLIC_LINKS && $(`#page-languages a[hreflang="${d.lang}"]`);
+    // The plain home page changes in place, so the reader keeps the open view.
+    const edition = (PAGE_PATH || PAGE_LANG) && $(`#page-languages a[hreflang="${d.lang}"]`);
     if (!edition && d.lang === LANG) return;
     prefs.lang = d.lang;
     savePrefs();
-    if (edition) return location.assign(edition.href + location.search + location.hash);
+    if (edition) {
+      const url = new URL(location.search + location.hash, edition.href);
+      if (!PAGE_PATH && VIEW !== 'catalog') url.searchParams.set('view', VIEW);
+      return location.assign(url);
+    }
     if (PAGE_LANG) pageLanguage = d.lang;
     LANG = d.lang;
     applyTheme();
