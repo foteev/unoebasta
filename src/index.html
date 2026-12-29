@@ -84,15 +84,21 @@ window.addEventListener('unhandledrejection', e => showFatal('promise: ' + ((e.r
 /* ---------- award data (Wikidata) ---------- */
 const DATA = JSON.parse(document.getElementById('awards-data').textContent);
 const PAGE_PATH = document.body.dataset.pagePath;
+const PAGE_LANG = document.body.dataset.pageLang;
+let pageLanguage = PAGE_LANG;
 const PAGE_WORK = document.body.dataset.pageWork;
 const PAGE_AUTHOR = document.querySelector('#public-author')?.dataset.authorId;
-const APP_HOME = PAGE_PATH ? '../../' : './';
+const APP_HOME = document.body.dataset.appHome || './';
+const PAGE_HOME = APP_HOME + catalogEditionPath('', PAGE_LANG || 'en');
 const SITE_URL = new URL('__SITE_URL__');
 // Our own address, or a copy of the project on <name>.github.io/unoebasta/ (the browser tests use that path too).
-const PUBLIC_LINKS = !!PAGE_PATH || location.href.startsWith(SITE_URL.href) || location.pathname.startsWith('/unoebasta/');
+const PUBLIC_LINKS = 'publicPage' in document.body.dataset || !!PAGE_PATH || location.href.startsWith(SITE_URL.href) || location.pathname.startsWith('/unoebasta/');
 const PRIVATE_ENTRY = /^#(?:sync|move)=/.test(location.hash);
 function catalogRoute(type, id) {
-  return PUBLIC_LINKS && DATA.routes[type]?.[id] ? APP_HOME + DATA.routes[type][id] : '';
+  const path = DATA.routes[type]?.[id];
+  if (!PUBLIC_LINKS || !path) return '';
+  const lang = DATA.editions?.[type]?.[id]?.includes(LANG) ? LANG : 'en';
+  return APP_HOME + catalogEditionPath(path, lang);
 }
 function workEntry(q, cls, label) {
   const attrs = ` class="${cls}" data-work="${esc(q)}"`;
@@ -105,14 +111,11 @@ const CATS = Object.fromEntries(AWARDS.map(id => [id, AWARD_REGISTRY.awards[id].
 const WORKS = {};
 // Translated titles: Polish and Russian from Wikidata (works[q][1], [2]), any language from a t_<lang> map
 // (t_es, and whatever merge-found.mjs adds as the search grows). Wikidata's title wins where both exist.
-const TITLE_LANGS = Object.keys(DATA).filter(k => /^t_[a-z]{2,3}$/.test(k)).map(k => k.slice(2));
-const bareTitle = s => String(s).replace(/\s*\((?:[^()]*\s)?(?:novel|novella|short story|powieść|opowiadanie|nowela|роман|рассказ|повесть|novela|relato|cuento)(?:\s[^()]*)?\)\s*$/iu, ''); // a Wikipedia note such as "(роман)"
-function titlesOf(q, w) { const o = {}; for (const l of TITLE_LANGS) if (DATA['t_' + l][q]) o[l] = bareTitle(DATA['t_' + l][q]); if (w[1]) o.pl = bareTitle(w[1]); if (w[2]) o.ru = bareTitle(w[2]); return o; }
-for (const [q, w] of Object.entries(DATA.works)) WORKS[q] = { id: q, title: w[0], titles: titlesOf(q, w), authors: w[3], isfdb: w[4] || null, fantlab: w[5] || null, pub: w[6] || null, about: (w[7] || w[8] || w[9]) ? { en: w[7] || null, pl: w[8] || null, ru: w[9] || null } : null, wiki: { en: w[10] || null, pl: w[11] || null, ru: w[12] || null }, ex: (DATA.ex && DATA.ex[q]) || null, gb: (DATA.gb && DATA.gb[q]) || null, ol: (DATA.ol && DATA.ol[q]) || null, awards: [] };
+for (const [q, w] of Object.entries(DATA.works)) WORKS[q] = { id: q, title: w[0], titles: catalogTitles(DATA, q, w), authors: w[3], isfdb: w[4] || null, fantlab: w[5] || null, pub: w[6] || null, about: (w[7] || w[8] || w[9]) ? { en: w[7] || null, pl: w[8] || null, ru: w[9] || null } : null, wiki: { en: w[10] || null, pl: w[11] || null, ru: w[12] || null }, ex: (DATA.ex && DATA.ex[q]) || null, gb: (DATA.gb && DATA.gb[q]) || null, ol: (DATA.ol && DATA.ol[q]) || null, awards: [] };
 for (const [aw, cat, y, q, over] of DATA.aw) { const w = WORKS[q]; if (!w) continue; w.awards.push([aw, cat, y]); if (over) w.title = over; }
 for (const w of Object.values(WORKS)) w.awards.sort((a, b) => a[2] - b[2] || AWARDS.indexOf(a[0]) - AWARDS.indexOf(b[0]));
 const AUTHORS = {};
-for (const [q, a] of Object.entries(DATA.authors)) AUTHORS[q] = { id: q, name: { en: a[0], pl: a[1] || null, ru: a[2] || null }, desc: { en: a[3] || null, pl: a[4] || null, ru: a[5] || null }, isfdb: a[6] || null, fantlab: a[7] || null, born: a[8] || null, died: a[9] || null, wiki: { en: a[10] || null, pl: a[11] || null, ru: a[12] || null }, bio: { en: a[13] || null, pl: a[14] || null, ru: a[15] || null } };
+for (const [q, a] of Object.entries(DATA.authors)) AUTHORS[q] = { id: q, name: catalogAuthorNames(a), desc: { en: a[3] || null, pl: a[4] || null, ru: a[5] || null }, isfdb: a[6] || null, fantlab: a[7] || null, born: a[8] || null, died: a[9] || null, wiki: { en: a[10] || null, pl: a[11] || null, ru: a[12] || null }, bio: { en: a[13] || null, pl: a[14] || null, ru: a[15] || null } };
 const YEARS = (() => { const r = {}; for (const aw of AWARDS) { const ys = DATA.aw.filter(x => x[0] === aw).map(x => x[2]); r[aw] = [Math.min(...ys), Math.max(...ys)]; } return r; })();
 // board index: BOARD[aw][year][cat] = [qid, …]
 const BOARD = {};
@@ -740,13 +743,7 @@ __I18N_DEFINITIONS__
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let LANG = 'en';
-function t(key, vars) {
-  let s = (I18N[LANG] && I18N[LANG][key]);
-  if (s == null) s = I18N.en[key];
-  if (s == null) return key;
-  if (vars && typeof s === 'string') s = s.replace(/\{(\w+)\}/g, (_, k) => vars[k] != null ? vars[k] : '');
-  return s;
-}
+function t(key, vars) { return translate(LANG, key, vars); }
 function plural(n, forms) {
   if (forms.length === 2) return n === 1 ? forms[0] : forms[1];
   const m10 = n % 10, m100 = n % 100;
@@ -762,7 +759,7 @@ const MOTTO = '20 minute adventure'; // the motto stays in English in every lang
 const registryName = entry => entry?.name[LANG] || entry?.name.en || '';
 const awardName = a => registryName(AWARD_REGISTRY.awards[a]);
 const catName = c => registryName(AWARD_REGISTRY.categories[c]);
-const authorName = q => { const a = AUTHORS[q]; return a ? (a.name[LANG] || a.name.en) : ''; };
+const authorName = q => AUTHORS[q] ? catalogName(AUTHORS[q].name, LANG) : '';
 const authorsLine = w => w.authors.map(authorName).join(', ');
 const work = q => WORKS[q];
 const readInfo = q => READ[q] || null;
@@ -772,7 +769,7 @@ const hasText = q => freeLinks(q).some(l => l.kind === 'full');
 const hasAudio = q => freeLinks(q).some(l => l.kind === 'audio');
 const hasSource = q => freeLinks(q).length > 0;
 // The title in the interface language (a text's own translated title first), else null: then the original is shown.
-const altTitle = w => { const r = READ[w.id]; const o = r && r.alt && r.alt[LANG]; if (o) return o; return (w.titles && w.titles[LANG]) || null; };
+const altTitle = w => catalogAltTitle(w.titles, READ[w.id]?.alt, LANG);
 const titleOf = w => altTitle(w) || w.title;
 const origOf = w => { const a = altTitle(w); return a && a !== w.title ? w.title : null; };
 // what a reading record is called: its own name for a file, the work's title in the interface language otherwise
@@ -789,7 +786,7 @@ const coverSet = () => COVERS || (COVERS = new Set(DATA.covers || []));
 function coverHtml(q, size) {
   const w = WORKS[q]; if (!w) return '';
   return catalogCover({ id: q, title: w.title, author: (w.authors[0] && authorName(w.authors[0])) || '',
-    image: coverSet().has(q), size, base: PAGE_PATH ? APP_HOME : '' });
+    image: coverSet().has(q), size, base: APP_HOME === './' ? '' : APP_HOME });
 }
 
 /* ---------- icons: Lucide (ISC), thin outline ---------- */
@@ -865,7 +862,7 @@ __STORAGE_COMPONENTS__
 __FILES_COMPONENTS__
 
 /* ---------- local state ---------- */
-const SOURCE_LANGS = ['en', 'pl', 'ru', 'es'];
+const SOURCE_LANGS = CATALOG_LANGUAGES;
 const LENGTHS = ['15', '40', 'eve'], FORMATS = ['full', 'frag', 'audio', 'own'], STATUSES = ['starred', 'fresh'];
 const CATEGORY_FILTERS = Object.keys(AWARD_REGISTRY.categories);
 const CATEGORY_GROUPS = Object.fromEntries(['N', 'A', 'E', 'S'].map(c =>
@@ -1701,7 +1698,7 @@ async function renderShelf() {
       <div class="row"><button class="btn" id="do-copy-io">${esc(t('copy'))}</button><button class="btn" id="do-import">${esc(t('import'))}</button></div>
     </section>`;
   for (const b of bmWorks) { const row = [...v.querySelectorAll('#shelf-bm .file-row')].find(el => el.querySelector(`[data-work="${b.workId}"]`)); const star = row && row.querySelector('[data-star]'); if (star) star.outerHTML = shelfDeleteButton('bm', b.id); }
-  [...v.querySelectorAll('#shelf-links .file-row')].forEach((row, i) => { const open = row.querySelector('button'); const actions = document.createElement('div'); actions.className = 'row'; open.replaceWith(actions); actions.append(open); actions.insertAdjacentHTML('beforeend', shelfDeleteButton('links', local.links[i].id)); });
+  [...v.querySelectorAll('#shelf-links .file-row')].forEach((row, i) => { const open = row.querySelector('[data-work]'); const actions = document.createElement('div'); actions.className = 'row'; open.replaceWith(actions); actions.append(open); actions.insertAdjacentHTML('beforeend', shelfDeleteButton('links', local.links[i].id)); });
   v.querySelectorAll('[data-rcdrop], #shelf-done [data-done]').forEach(b => { b.textContent = t('del'); b.classList.add('btn-danger'); });
   const counts = { reading: reading.length, bm: bmWorks.length + bmPlaces.length, done: done.length, files: local.files.length, links: local.links.length, sugg: local.suggestions.length };
   const totalSaved = ['files', 'positions', 'bookmarks', 'links', 'suggestions'].reduce((n, s) => n + local[s].length, 0);
@@ -1901,7 +1898,8 @@ async function openWork(q, loaded = false) {
   const flags = (cc ? `<span class="tier tier-t1">${esc(t('tier_t1'))}</span>${r.license ? `<span class="flag">${esc(r.license)}</span>` : ''}` : '') + workFlags(w);
   const mat = RL.mat || (files.length && !own ? 'file' : 'link');
   el.innerHTML = (PAGE_WORK ? `<div class="row public-work-actions">${starBtn(q)}</div>` : sheetBar(titleOf(w), starBtn(q))) + `<div class="wrap sheet-body">
-    ${catalogWorkHeading({ title: titleOf(w), cover: coverHtml(q, 'm'), awards: awardChips(w, true),
+    ${catalogWorkHeading({ title: titleOf(w), titleLang: PAGE_LANG && !altTitle(w) ? 'en' : undefined,
+      cover: coverHtml(q, 'm'), awards: awardChips(w, true),
       authors: w.authors.map(a => {
         const label = esc(authorName(a)) + SRC_ICON.next;
         const href = catalogRoute('author', a);
@@ -2196,7 +2194,6 @@ async function saveRecallNote(key, text, id) {
   r.note = note; await Store.put('bookmarks', r);
 }
 // descriptions
-const wikiUrl = (lang, title) => `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(String(title).replace(/ /g, '_'))}`;
 function embeddedAbout(q) { const custom = DATA.descriptions?.[q]?.[LANG]; if (custom) return { ...custom, src: 'catalog', lang: LANG }; const w = WORKS[q]; if (!w || !w.about) return null; const lang = w.about[LANG] ? LANG : w.about.en ? 'en' : Object.keys(w.about).find(l => w.about[l]); return lang ? { text: w.about[lang], src: 'wiki', lang, title: w.wiki[lang] } : null; }
 function aboutFor(key, workId) {
   const ab = local.bookmarks.filter(b => b.type === 'about' && b.text);
@@ -2619,7 +2616,8 @@ __ANALYTICS_COMPONENTS__
 let VIEW = 'catalog';
 function setView(v, initial = false) {
   if (PAGE_PATH && !initial) {
-    location.assign(APP_HOME + '?view=' + encodeURIComponent(v) + (PAGE_AUTHOR && v === 'library' ? '&catalog=authors' : ''));
+    location.assign(PAGE_HOME + '?view=' + encodeURIComponent(v) +
+      (PAGE_AUTHOR && v === 'library' ? '&catalog=authors' : ''));
     return;
   }
   const changed = VIEW !== v;
@@ -2638,7 +2636,12 @@ function setView(v, initial = false) {
 }
 function applyLang() {
   document.documentElement.lang = LANG;
-  document.querySelectorAll('[data-public-work]').forEach(el => { el.textContent = titleOf(work(el.dataset.publicWork)); });
+  document.querySelectorAll('[data-public-work]').forEach(el => {
+    const w = work(el.dataset.publicWork);
+    el.textContent = titleOf(w);
+    if (LANG === 'en' || altTitle(w)) el.removeAttribute('lang');
+    else el.lang = 'en';
+  });
   document.querySelectorAll('[data-public-author]').forEach(el => { el.textContent = authorName(el.dataset.publicAuthor); });
   document.querySelectorAll('[data-public-award]').forEach(el => { el.textContent = awardName(el.dataset.publicAward); });
   document.querySelectorAll('[data-public-category]').forEach(el => { el.textContent = catName(el.dataset.publicCategory); });
@@ -2650,8 +2653,9 @@ function applyLang() {
 /* ---------- the language menu: the site's language and the languages the reader reads, in one place ----------
    "I read in": all languages (no prefs.langs) or the ones chosen; a tap applies at once. The first language tapped
    while "All" is on becomes the only one; the last one taken off brings "All" back. */
-const NATIVE_LANG = { en: 'English', pl: 'Polski', ru: 'Русский', es: 'Español' };
+const NATIVE_LANG = CATALOG_LANGUAGE_NAMES;
 function interfaceLanguage(saved) {
+  if (pageLanguage) return pageLanguage;
   const nav = (navigator.language || 'en').slice(0, 2);
   return SOURCE_LANGS.includes(saved) ? saved : SOURCE_LANGS.includes(nav) ? nav : 'en';
 }
@@ -2799,7 +2803,17 @@ document.addEventListener('click', async e => {
   if (d.agentTask) return copyAgentTask(d.agentTask);
   if (d.agentClose) return closeAgentTask();
   if (d.agentRecopy) { const ta = $('#agent-task-text'); try { await navigator.clipboard.writeText(ta.value); toast(t('agent_copied')); } catch { ta.focus(); ta.select(); } return; }
-  if (d.lang) { if (d.lang === LANG) return; LANG = d.lang; prefs.lang = LANG; savePrefs(); applyTheme(); return refreshAll(); }
+  if (d.lang) {
+    const edition = PUBLIC_LINKS && $(`#page-languages a[hreflang="${d.lang}"]`);
+    if (!edition && d.lang === LANG) return;
+    prefs.lang = d.lang;
+    savePrefs();
+    if (edition) return location.assign(edition.href + location.search + location.hash);
+    if (PAGE_LANG) pageLanguage = d.lang;
+    LANG = d.lang;
+    applyTheme();
+    return refreshAll();
+  }
   if (d.view) { if (!PAGE_PATH) closeSheets(); return setView(d.view); }
   if (['books', 'authors'].includes(d.catalogScope)) {
     setCatalogScope(d.catalogScope);

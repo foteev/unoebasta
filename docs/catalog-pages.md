@@ -6,11 +6,16 @@ The reading app and generated pages share one catalog.
 
 | Page | Path |
 |---|---|
+| Home | `/` |
 | Work | `work/<author>-<title>-<id>/` |
 | Author | `author/<name>-<id>/` |
 | Award | `award/<slug>-<code>/` |
 
-Each URL is independent of the displayed language. Work URLs prefix the title slug with the credited author slug(s). Work pages share the app’s catalog IDs and [browser shelf](data-and-sync.md#storage). Add a slug to [`data/catalog-slugs.json`](../data/catalog-slugs.json) for each new work or author ID. Records with verified Wikidata identifiers use `Q…`. World Fantasy Award entries without a matched Wikidata item use the ISFDB title ID with a `T` prefix or the ISFDB author ID with an `A` prefix. Keep published slugs stable when correcting titles.
+English URLs use the paths above. Polish, Russian and Spanish editions use `/pl/`, `/ru/` and `/es/` before the same path. Home and award pages have all four editions. A work gets a translated edition when the catalog has a title, description or usable source in that language, including excerpts. An author gets an edition when a work has that edition or the author has a description in that language.
+
+The initial HTML uses the page language. Missing titles and descriptions fall back to English and carry a language tag. Links use the matching edition when it exists and English otherwise. Each page links to its other editions. A language prefix sets the app language for that visit and preserves the reader’s saved preference.
+
+Work URLs prefix the title slug with the credited author slug(s). Work pages share the app’s catalog IDs and [browser shelf](data-and-sync.md#storage). Add a slug to [`data/catalog-slugs.json`](../data/catalog-slugs.json) for each new work or author ID. Records with verified Wikidata identifiers use `Q…`. World Fantasy Award entries without a matched Wikidata item use the ISFDB title ID with a `T` prefix or the ISFDB author ID with an `A` prefix. Keep published slugs stable when correcting titles.
 
 ## Browse works by author
 
@@ -29,9 +34,10 @@ Run `node scripts/refresh-author-nominations.mjs` after you add authors or updat
 ## Publication and indexing checks
 
 1. Run `npm run build` and `npm test`. Use the generated files under `dist/web` to check each new or substantially updated public page.
-2. Check the page title, canonical URL and sitemap entry. Follow a regular HTML link to the page with JavaScript disabled. The homepage includes a static summary block (`#catalog-summary`), app view links, and direct HTML links (`#award-directory`) to the award pages. The award pages link to the works. Work pages link to their authors. Author cards link back to their works.
+2. With JavaScript disabled, check the page language and follow the HTML links between home, awards, works and authors. Check that the canonical points to the page itself and the sitemap lists it once. Check that `hreflang` links point back from every edition and `x-default` points to English.
 3. Check the initial HTML for the facts a reader needs. On work pages, check the award, category and year, plus publication details and page count when available. Label word counts and reading times as estimates. Distinguish full text, parts, excerpts and audio by source and language. Include a recorded duration when the catalog has one. Keep provenance and verification details accurate. Omit unknown values.
-4. After deployment, open the live URL and check its HTTP status, canonical, internal links and visible content. With Search Console access, confirm that Google can read the [sitemap](https://unoebasta.foteyev.pl/sitemap.xml). Use URL Inspection for an important new page or a representative sample from a batch. Check the last crawl, rendered content and Google-selected canonical when available. Request indexing once for priority pages after a substantial change. Track index status, impressions and clicks over time. Record when Search Console access is unavailable.
+4. Parse the single JSON-LD block and check it against the catalog. It describes the website, work, author or award list. Work, author and award pages include breadcrumbs.
+5. After deployment, open the live URL and check its HTTP status, canonical, internal links and visible content. With Search Console access, confirm that Google can read the [sitemap](https://unoebasta.foteyev.pl/sitemap.xml). Use URL Inspection on a small sample. Record crawl and index status separately, along with the Google-selected canonical when available. Record when Search Console access is unavailable.
 
 The build generates public HTML in [`scripts/lib/public-pages.mjs`](../scripts/lib/public-pages.mjs). The browser uses the same catalog data. Google can render JavaScript and also evaluate the page content. The initial HTML gives readers and crawlers the important details on the first request. [Google’s JavaScript guidance](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics) · [Google’s recrawl guidance](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)
 

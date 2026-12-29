@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { readAwardRegistry, validateAwards } from './lib/awards.mjs';
 import { publishedRead, readTable } from './lib/catalog.mjs';
-import { catalogAwardDirectory, catalogHomeSummary, catalogRoutes, SITE, writePublicPages } from './lib/public-pages.mjs';
+import { catalogRoutes, publicCatalog, SITE, writePublicPages } from './lib/public-pages.mjs';
+import { translate } from '../src/components/i18n.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist', 'web');
@@ -24,7 +25,7 @@ const src = loadText('src/index.html');
 const css = ['base', 'lists', 'reading', 'sheets', 'appearance', 'themes', 'public-pages']
   .map(name => loadText('src/styles/' + name + '.css')).join('');
 const components = loadText('src/components/catalog.mjs').replace(/^export /gm, '');
-const i18n = loadText('src/components/i18n.mjs');
+const i18n = loadText('src/components/i18n.mjs').replace(/^export /gm, '');
 const storage = loadText('src/components/storage.mjs');
 const files = loadText('src/components/files.mjs');
 const voice = loadText('src/components/voice.mjs');
@@ -35,7 +36,9 @@ function replaceOnce(source, marker, value) {
   if (!source.includes(marker)) throw new Error('Missing build marker: ' + marker);
   return source.replace(marker, () => value);
 }
-const dataText = safeJson(data);
+const read = publishedRead(readTable(src));
+const catalog = publicCatalog(data, read);
+const dataText = safeJson({ ...data, editions: catalog.editions });
 const markers = [
   ['__CATALOG_COMPONENTS__', components],
   ['__I18N_DEFINITIONS__', i18n],
@@ -78,9 +81,10 @@ const template = stripMaintainerReadFields(markers.reduce((acc, [marker, value])
 const portableDataText = safeJson({ ...data, covers: [] });
 const portableApp = replaceOnce(replaceOnce(replaceOnce(template, '__SITE_CSS__', css), '__AWARDS_JSON__', portableDataText), '__SEARCH_BRIEF_JSON__', brief);
 if (/__[A-Z0-9_]+__/.test(portableApp)) throw new Error('Unreplaced build marker in app');
-const homeMetadata = `<title>Unoebasta · Award-Winning Sci-Fi and Fantasy to Read or Hear</title>
+const verification = '<meta name="google-site-verification" content="K4v2MmrqwzwD1Ve3ygC7yQR0_EYqP9vDwTrx-ODoYzU">';
+const homeMetadata = `<title>${translate('en', 'public_home')}</title>
 <link rel="canonical" href="${SITE}">
-<meta name="google-site-verification" content="K4v2MmrqwzwD1Ve3ygC7yQR0_EYqP9vDwTrx-ODoYzU">`;
+${verification}`;
 const portableHome = replaceOnce(portableApp, '<title>unoebasta</title>', homeMetadata);
 const runtime = template.match(/<script>\n('use strict';[\s\S]*?)<\/script>/)?.[1];
 if (!runtime) throw new Error('App script is missing');
@@ -96,17 +100,17 @@ const externalShell = (prefix, boot) => replaceOnce(template, '<style>\n__SITE_C
   .replace(/<script (?!defer )src=/g, '<script defer src=')
   .replace(/<script>\n'use strict';[\s\S]*?<\/script>/,
     `<script defer src="${prefix}catalog-app.js?v=${appVersion}"${boot ? ' onerror="document.documentElement.classList.remove(\'ub-boot\')"' : ''}></script>`);
-const shell = externalShell('../../', false);
-if (/__[A-Z0-9_]+__/.test(shell)) throw new Error('Unreplaced build marker in public shell');
-const read = publishedRead(readTable(src));
-const homeStatic = catalogHomeSummary(data, read) + catalogAwardDirectory(data);
-const webHome = replaceOnce(replaceOnce(externalShell('./', true), '<title>unoebasta</title>', homeMetadata), '</main>', homeStatic + '</main>');
+const publicShell = (prefix, home) => {
+  const shell = externalShell(prefix, home);
+  if (/__[A-Z0-9_]+__/.test(shell)) throw new Error('Unreplaced build marker in public shell');
+  return home && prefix === './' ? shell.replace('</head>', verification + '\n</head>') : shell;
+};
 mkdirSync(dist, { recursive: true });
 writeFileSync(join(root, 'dist', 'unoebasta.html'), portableHome);
-writeFileSync(join(dist, 'index.html'), webHome);
 writeFileSync(join(dist, 'catalog-app.js'), publicRuntime);
 writeFileSync(join(dist, 'site.css'), css);
-for (const type of ['work', 'author', 'award']) rmSync(join(dist, type), { recursive: true, force: true });
-const pages = writePublicPages(dist, shell, data, read);
+for (const path of ['work', 'author', 'award', 'pl', 'ru', 'es']) rmSync(join(dist, path), { recursive: true, force: true });
+const pages = writePublicPages(dist, publicShell, data, read, catalog);
 if (data.covers.length) cpSync(cdir, join(dist, 'covers'), { recursive: true });
-console.log('dist/web:', pages, 'catalog pages,', data.aw.length, 'award results,', data.covers.length, 'covers');
+console.table(pages);
+console.log('dist/web:', data.aw.length, 'award results,', data.covers.length, 'covers');

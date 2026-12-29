@@ -1,10 +1,31 @@
-function catalogEscape(value) {
+export function catalogEscape(value) {
   return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 }
 
 export function catalogLink(href, label, attrs = '') {
   return '<a href="' + catalogEscape(href) + '"' + attrs + '>' + label + '</a>';
 }
+
+export const CATALOG_LANGUAGES = ['en', 'pl', 'ru', 'es'];
+export const CATALOG_LANGUAGE_NAMES = { en: 'English', pl: 'Polski', ru: 'Русский', es: 'Español' };
+export const catalogEditionPath = (path, lang) => lang === 'en' ? path : lang + '/' + path;
+
+const bareTitle = s => String(s).replace(/\s*\((?:[^()]*\s)?(?:novel|novella|short story|powieść|opowiadanie|nowela|роман|рассказ|повесть|novela|relato|cuento)(?:\s[^()]*)?\)\s*$/iu, '');
+
+export function catalogTitles(data, id, work) {
+  const titles = {};
+  for (const key of Object.keys(data)) {
+    if (/^t_[a-z]{2,3}$/.test(key) && data[key][id]) titles[key.slice(2)] = bareTitle(data[key][id]);
+  }
+  if (work[1]) titles.pl = bareTitle(work[1]);
+  if (work[2]) titles.ru = bareTitle(work[2]);
+  return titles;
+}
+
+export const catalogAltTitle = (titles, aliases, lang) => aliases?.[lang] || titles?.[lang] || null;
+export const catalogAuthorNames = a => ({ en: a[0], pl: a[1] || null, ru: a[2] || null });
+export const catalogName = (names, lang) => names[lang] || names.en;
+export const wikiUrl = (lang, title) => `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(String(title).replace(/ /g, '_'))}`;
 
 export function catalogAward(label, year, category, { href, filter } = {}) {
   const body = catalogEscape(label) + ' ' + year + '<b>' + catalogEscape(category) + '</b>';
@@ -13,10 +34,11 @@ export function catalogAward(label, year, category, { href, filter } = {}) {
   return '<span class="award">' + body + '</span>';
 }
 
-export function catalogWorkHeading({ title, cover = '', awards, authors, facts = '', page = false }) {
+export function catalogWorkHeading({ title, titleLang, cover = '', awards, authors, facts = '', page = false }) {
   const heading = page ? 'h1' : 'h2';
   return '<div class="work-head wh-b">' + cover + '<div class="work-head-t"><div class="awards">' + awards +
-    '</div><div class="row wh-authors">' + authors + '</div><' + heading + '>' + catalogEscape(title) +
+    '</div><div class="row wh-authors">' + authors + '</div><' + heading +
+    (titleLang ? ' lang="' + catalogEscape(titleLang) + '"' : '') + '>' + catalogEscape(title) +
     '</' + heading + '><p class="wh-meta">' + facts + '</p></div></div>';
 }
 
@@ -26,11 +48,11 @@ export function hash(s) {
   return (h >>> 0).toString(36);
 }
 
-export function catalogCover({ id, title, author, image, size = 's', base = '' }) {
+export function catalogCover({ id, title, titleLang = 'en', author, image, size = 's', base = '' }) {
   const big = size === 'm';
   if (image) return `<img class="cover cover-${size}" src="${catalogEscape(base)}covers/${size}/${catalogEscape(id)}.webp" alt="" loading="lazy" decoding="async" width="${big ? 120 : 56}" height="${big ? 180 : 84}">`;
   const hue = parseInt(hash(id), 36) % 360;
-  return `<div class="cover cover-${size} cover-t" style="--ch:${hue}" aria-hidden="true"><span class="ct" lang="en">${catalogEscape(title)}</span><span class="ca">${catalogEscape(author)}</span></div>`;
+  return `<div class="cover cover-${size} cover-t" style="--ch:${hue}" aria-hidden="true"><span class="ct" lang="${catalogEscape(titleLang)}">${catalogEscape(title)}</span><span class="ca">${catalogEscape(author)}</span></div>`;
 }
 
 export function catalogSlip({ opener, cover, awards, byline, original = '', duration = '', flags = '', actions = '', star = '', done = false }) {

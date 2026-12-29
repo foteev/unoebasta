@@ -97,7 +97,7 @@ async function decodePack(code) {
   return JSON.parse(new TextDecoder().decode(raw));
 }
 const pageUrl = () => location.href.split('#')[0];
-const transferUrl = () => PAGE_PATH ? new URL(APP_HOME, pageUrl()).href : pageUrl();
+const transferUrl = () => PAGE_PATH ? new URL(PAGE_HOME, pageUrl()).href : pageUrl();
 const QR_MAX = 1400; // characters: a denser code is hard to read from a screen
 const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js';
 function qrSvg(text) {

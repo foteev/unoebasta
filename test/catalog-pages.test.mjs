@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { catalogRoutes } from '../scripts/lib/public-pages.mjs';
+import { JSDOM } from 'jsdom';
+import { catalogRoutes, SITE } from '../scripts/lib/public-pages.mjs';
 import { scopeByAward, validateAwards } from '../scripts/lib/awards.mjs';
 import { publishedRead, readTable } from '../scripts/lib/catalog.mjs';
-import { catalogHasExcerpt, catalogUsable } from '../src/components/catalog.mjs';
+import { catalogEscape, catalogHasExcerpt, catalogUsable } from '../src/components/catalog.mjs';
+import { translate } from '../src/components/i18n.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const publishedTable = () => publishedRead(readTable(read('src/index.html')));
@@ -14,6 +16,156 @@ const registry = JSON.parse(read('data/award-registry.json'));
 const data = { ...JSON.parse(read('data/awards.json')), registry };
 const slugs = JSON.parse(read('data/catalog-slugs.json'));
 const routes = catalogRoutes(data, slugs);
+const web = new URL('../dist/web/', import.meta.url);
+const editions = new Map(readdirSync(web, { recursive: true }).filter(path => /(?:^|[\\/])index\.html$/.test(path)).map(file => {
+  const path = file.replaceAll('\\', '/').replace(/index\.html$/, '');
+  return [SITE + path, readFileSync(new URL(file.replaceAll('\\', '/'), web), 'utf8')];
+}));
+const alternates = html => new Map([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)]
+  .map(([, lang, url]) => [lang, url]));
+
+test('work editions use catalog titles, prefer local sources and fall back to English links', () => {
+  const moon = editions.get(SITE + 'pl/' + routes.work.Q1410482);
+  assert.match(moon, /<h1>Luna to surowa pani<\/h1>/);
+  assert.match(moon, /<title>Luna to surowa pani/);
+  assert.match(moon, /CC BY-SA 4\.0/);
+  const sources = moon.match(/<ul class="linklist">([\s\S]*?)<\/ul>/)[1];
+  assert.match(sources, /^<li>[^<]*<a[^>]*>[^<]+ · polski · /i);
+  const emet = routes.work.Q131472627;
+  assert.ok(!editions.has(SITE + 'es/' + emet));
+  assert.ok(!alternates(editions.get(SITE + emet)).has('es'));
+  const award = editions.get(SITE + 'es/' + routes.award.wfa);
+  assert.ok(award.includes(`href="../../../${emet}"`));
+  assert.match(award, /lang="en">\(emet\)<\/span>/);
+});
+
+test('all generated editions have a unique canonical, one sitemap entry and reciprocal language links', () => {
+  const sitemap = [...read('dist/web/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
+  assert.deepEqual(sitemap.slice().sort(), [...editions.keys()].sort());
+  for (const [url, html] of editions) {
+    const lang = html.match(/<html lang="([^"]+)"/)[1];
+    assert.deepEqual([...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map(([, target]) => target), [url]);
+    const targets = alternates(html);
+    assert.equal(targets.get(lang), url);
+    assert.equal(targets.get('x-default'), targets.get('en'));
+    for (const [code, target] of targets) {
+      const peer = editions.get(target);
+      assert.ok(peer, target);
+      assert.deepEqual(alternates(peer), targets, url);
+      if (code !== lang && code !== 'x-default') {
+        assert.ok(peer.includes(`<html lang="${code}">`), target);
+        const links = html.match(/<nav[^>]*id="page-languages">([\s\S]*?)<\/nav>/)?.[1];
+        const link = [...(links || '').matchAll(/<a href="([^"]+)" hreflang="([^"]+)"/g)].find(match => match[2] === code);
+        assert.ok(link, `${url} → ${code}`);
+        assert.equal(new URL(link[1], url).href, target);
+      }
+    }
+  }
+});
+
+test('all generated internal links and asset paths resolve', () => {
+  const checked = new Set();
+  for (const [page, html] of editions) {
+    for (const [, value] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+      const target = new URL(value.replaceAll('&amp;', '&'), page);
+      if (target.origin !== new URL(SITE).origin || checked.has(target.pathname)) continue;
+      checked.add(target.pathname);
+      if (target.pathname.endsWith('/')) assert.ok(editions.has(target.origin + target.pathname), `${page} → ${target}`);
+      else assert.ok(existsSync(new URL('.' + target.pathname, web)), `${page} → ${target}`);
+    }
+  }
+});
+
+test('each generated edition has one valid JSON-LD graph for its page type', () => {
+  for (const [url, html] of editions) {
+    const path = url.slice(SITE.length).replace(/^(pl|ru|es)\//, '');
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    assert.equal(blocks.length, 1, url);
+    assert.ok(!blocks[0][1].includes('<'), url);
+    const { '@context': context, '@graph': [entity, crumb, ...extra] } = JSON.parse(blocks[0][1]);
+    assert.equal(context, 'https://schema.org');
+    assert.equal(entity.url, url);
+    assert.ok(entity.name, url);
+    assert.deepEqual(extra, [], url);
+    if (!path) {
+      assert.equal(entity['@type'], 'WebSite');
+      assert.equal(crumb, undefined);
+      continue;
+    }
+    assert.equal(crumb['@type'], 'BreadcrumbList');
+    assert.deepEqual(crumb.itemListElement.map(item => item.position), [1, 2]);
+    assert.equal(crumb.itemListElement[1].item, url);
+    assert.ok(editions.has(crumb.itemListElement[0].item));
+    if (path.startsWith('work/')) {
+      const id = path.match(/-([QT]\d+)\/$/)[1];
+      const long = data.aw.some(([, category, , work]) => work === id && ['novel', 'novella'].includes(registry.categories[category].form));
+      assert.equal(entity['@type'], long ? 'Book' : 'ShortStory');
+      assert.equal(entity.sameAs, id.startsWith('Q') ? 'https://www.wikidata.org/wiki/' + id : undefined);
+      assert.equal(entity.datePublished, data.works[id][6] ? String(data.works[id][6]) : undefined);
+      assert.equal(entity.author.length, data.works[id][3].length);
+      assert.ok(entity.author.every(author => author.name && editions.has(author.url)), url);
+      assert.ok(Array.isArray(entity.alternateName) && entity.award.length, url);
+      if (entity.image) assert.ok(existsSync(new URL(entity.image.slice(SITE.length), web)), url);
+    } else if (path.startsWith('author/')) {
+      assert.equal(entity['@type'], 'ProfilePage');
+      assert.equal(entity.mainEntity['@type'], 'Person');
+      assert.equal(entity.mainEntity.url, url);
+    } else {
+      assert.equal(entity['@type'], 'CollectionPage');
+      assert.equal(entity.mainEntity['@type'], 'ItemList');
+      assert.ok(entity.mainEntity.itemListElement.every(item => editions.has(item.url)), url);
+    }
+  }
+});
+
+test('Polish, Russian and Spanish static pages have localized UI labels', () => {
+  for (const [url, html] of editions) {
+    const [, lang, path] = url.slice(SITE.length).match(/^(pl|ru|es)\/(.*)$/) || [];
+    if (!lang) continue;
+    for (const [, key, label] of html.matchAll(/data-i18n="([^"]+)">([^<]+)</g)) {
+      const expected = translate(lang, key);
+      assert.notEqual(expected, translate('en', key), `${lang} ${key}`);
+      assert.equal(label, catalogEscape(expected), url);
+    }
+    assert.doesNotMatch(html, /aria-label="(?:Language|Theme)"|<h[12]>(?:Read and listen|About this catalog)<\/h[12]>/);
+    if (!path) assert.ok(html.includes(`>${catalogEscape(translate(lang, 'public_summary'))}</h2>`), url);
+    if (path.startsWith('work/') && html.includes('class="linklist"')) {
+      assert.ok(html.includes(`<h2>${catalogEscape(translate(lang, 'public_sources'))}</h2>`), url);
+    }
+    if (path.startsWith('award/')) assert.ok(html.includes(catalogEscape(registry.categories.N.name[lang])), url);
+  }
+});
+
+test('a prefixed work uses the address language and preserves the saved preference on load', async () => {
+  const path = Object.values(routes.work).find(path => editions.has(SITE + 'pl/' + path) && !editions.has(SITE + 'es/' + path));
+  assert.ok(path);
+  const url = SITE + 'pl/' + path;
+  const dom = new JSDOM(editions.get(url), { url, runScripts: 'outside-only' });
+  const { window } = dom;
+  const run = script => vm.runInContext(script, dom.getInternalVMContext());
+  try {
+    window.localStorage.setItem('fantastic-prefs', JSON.stringify({ lang: 'ru' }));
+    run(read('dist/web/catalog-app.js'));
+    const $ = selector => window.document.querySelector(selector);
+    const saved = () => JSON.parse(window.localStorage.getItem('fantastic-prefs')).lang;
+    assert.equal(window.document.documentElement.lang, 'pl');
+    assert.equal(saved(), 'ru');
+    assert.equal(run('transferUrl()'), SITE + 'pl/');
+    const fallback = run("catalogRoute('work', 'Q131472627')");
+    assert.equal(new URL(fallback, url).href, SITE + routes.work.Q131472627);
+    $('#lang-btn').click();
+    $('[data-lang="es"]').click();
+    for (let i = 0; i < 50 && window.document.documentElement.lang !== 'es'; i++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.equal(window.document.documentElement.lang, 'es');
+    assert.equal(window.location.href, url);
+    assert.equal(saved(), 'es');
+    assert.equal($('#fatal'), null);
+  } finally {
+    window.close();
+  }
+});
 
 test('the homepage links directly to each generated award page and includes a static summary', () => {
   const home = read('dist/web/index.html');

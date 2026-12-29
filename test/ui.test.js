@@ -8,7 +8,7 @@ const html = fs.readFileSync(PAGE, 'utf8')
   .replace(/<script(?: defer)? src="(?!https?:)([^"]+)"[^>]*><\/script>/g, (_, src) => '<script>' + fs.readFileSync(path.join(path.dirname(PAGE), src.split('?')[0]), 'utf8') + '</script>')
   .replace(/<script(?: defer)? src=[^>]+><\/script>/g, '').replace(/<link[^>]+>/g, '');
 const errors = [];
-const dom = new JSDOM('<!doctype html><html><head></head><body>' + html + '</body></html>', {
+const dom = new JSDOM('<!doctype html><html><head></head><body>' + html.replace(' data-public-page=""', '') + '</body></html>', {
   url: 'https://example.test/', runScripts: 'dangerously', pretendToBeVisual: true,
   beforeParse(w) {
     w.localStorage.setItem('fantastic-prefs', JSON.stringify({ lang: 'ru', catalogLang: 'all', av: { lang: 'all' } })); // returning user from 21.10
