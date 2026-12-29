@@ -14,4 +14,7 @@ html.ub-boot #catalog-summary, html.ub-boot #award-directory { display: none; }
 .public-author #author-controls { min-height: 265px; }
 .public-author .author-sort { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-block: .5rem; }
 .public-author .count-line { margin-block: .75rem; }
+body > footer { padding-block: .75rem 1.5rem; }
 @media (max-width: 719px) { .public-author #author-controls { min-height: 336px; } }
+/* The menu is fixed at the bottom of a phone screen. */
+@media (max-width: 719px) { body > footer { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); } }

@@ -3,6 +3,7 @@
 export const I18N = {
   en: {
     public_home: 'Unoebasta · Award-Winning Sci-Fi and Fantasy to Read or Hear',
+    public_developer: 'Developed by',
     public_desc: "Hugo, Nebula, Locus and World Fantasy Award winners with text and audio links: three picks for the time you have. No app, no accounts.",
     public_intro: "(Italian uno e basta, “one and that’s it”) is a static catalog for reading Hugo, Nebula, Locus and World Fantasy Award fiction winners with online text, excerpt, and audio links. Built for busy readers and readers with ADHD: one main action per screen, estimated reading times, and three picks for the time you have.",
     public_private: "No accounts, no ads, and no project server: bookmarks, reading places, notes, and your own files stay in your browser with optional end-to-end encrypted sync.",
@@ -105,6 +106,7 @@ export const I18N = {
   },
   pl: {
     public_home: 'Unoebasta · Nagrodzona fantastyka do czytania i słuchania',
+    public_developer: 'Wykonanie:',
     public_desc: "Laureaci nagród Hugo, Nebula, Locus i World Fantasy z linkami do tekstów i nagrań: trzy propozycje na czas, który masz. Bez aplikacji i bez konta.",
     public_intro: "(po włosku uno e basta, „jedno i wystarczy”) to katalog utworów nagrodzonych Hugo, Nebulą, Locusem i World Fantasy Award, z linkami do tekstów, fragmentów i nagrań. Powstał dla zapracowanych czytelników i dla osób z ADHD: jedno główne działanie na ekranie, szacowany czas czytania i trzy propozycje na czas, który masz.",
     public_private: "Bez konta, bez reklam i bez serwera projektu: zakładki, miejsca w tekście, notatki i własne pliki zostają w Twojej przeglądarce. Synchronizacja jest opcjonalna i szyfrowana od końca do końca.",
@@ -207,6 +209,7 @@ export const I18N = {
   },
   ru: {
     public_home: 'Unoebasta · Премиальная фантастика для чтения и прослушивания',
+    public_developer: 'Разработка:',
     public_desc: "Лауреаты премий «Хьюго», «Небьюла», «Локус» и Всемирной премии фэнтези со ссылками на тексты и аудио: три варианта на то время, которое у вас есть. Без приложения и аккаунта.",
     public_intro: "(по-итальянски uno e basta, «одно, и хватит») — каталог произведений с премиями «Хьюго», «Небьюла», «Локус» и Всемирной премией фэнтези, со ссылками на тексты, фрагменты и аудио. Сделан для занятых читателей и людей с СДВГ: одно главное действие на экране, примерное время чтения и три варианта на то время, которое у вас есть.",
     public_private: "Без аккаунтов, рекламы и сервера проекта: закладки, места в тексте, заметки и ваши файлы остаются в браузере. Синхронизация — по желанию, со сквозным шифрованием.",
@@ -309,6 +312,7 @@ export const I18N = {
   },
   es: {
     public_home: 'Unoebasta · Ciencia ficción y fantasía premiadas para leer y escuchar',
+    public_developer: 'Desarrollado por',
     public_desc: "Ganadores de los premios Hugo, Nebula, Locus y World Fantasy con enlaces a textos y audios: tres propuestas para el tiempo que tienes. Sin aplicación ni cuenta.",
     public_intro: "(en italiano, uno e basta, «uno y ya está») es un catálogo de obras ganadoras de los premios Hugo, Nebula, Locus y World Fantasy, con enlaces a textos, fragmentos y audios. Está pensado para lectores con poco tiempo y personas con TDAH: una acción principal por pantalla, tiempo de lectura estimado y tres propuestas para el tiempo que tienes.",
     public_private: "Sin cuentas, sin anuncios y sin servidor propio: los marcadores, los puntos de lectura, las notas y tus archivos se quedan en tu navegador. La sincronización es opcional y va cifrada de extremo a extremo.",

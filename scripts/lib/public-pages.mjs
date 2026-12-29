@@ -175,6 +175,8 @@ function pageShell(shell, { lang, base, home, path, workId, t }, title, descript
   const languageLinks = otherLanguages.length
     ? '<nav class="wrap row" aria-label="' + text(t('lm_title')) + '" id="page-languages">' + otherLanguages.join(' ') + '</nav>'
     : '';
+  const footer = '<footer class="wrap small"><span data-i18n="public_developer">' + text(t('public_developer')) +
+    '</span> <a href="https://foteyev.pl/" rel="author">Andrey Foteyev</a></footer>\n';
   let html = shell.replace('<html lang="en">', '<html lang="' + lang + '">')
     .replace('<body>', () => '<body' + bodyAttrs + '>')
     .replace('<title>unoebasta</title>', () => '<title>' + text(title) + '</title>\n' + metadata)
@@ -183,7 +185,7 @@ function pageShell(shell, { lang, base, home, path, workId, t }, title, descript
     .replaceAll('aria-label="Language"', 'aria-label="' + text(t('lang_h')) + '"')
     .replaceAll('aria-label="Theme"', 'aria-label="' + text(t('theme_h')) + '"')
     .replace('aria-hidden="true">EN</span>', 'aria-hidden="true">' + lang.toUpperCase() + '</span>')
-    .replace('</main>', () => content + '</main>\n' + languageLinks);
+    .replace('</main>', () => content + '</main>\n' + languageLinks + footer);
   if (!home) {
     html = html.replace('id="view-catalog" class="wrap"', 'id="view-catalog" class="wrap" hidden')
       .replace('<button class="brand-home" data-view="catalog">', '<a class="brand-home" href="' + base +
